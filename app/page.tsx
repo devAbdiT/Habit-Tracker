@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from "react"
 import { toast } from "sonner"
+import { useSession } from "next-auth/react"
+import { useRouter } from "next/navigation"
 import { HeaderNav } from "@/components/HeaderNav"
 import { GranularityTabs, Granularity } from "@/components/GranularityTabs"
 import { HabitMatrixTable, TaskWithOccurrences, ColumnDay } from "@/components/HabitMatrixTable"
@@ -16,6 +18,8 @@ import { Status, Category, Recurrence } from "@/lib/types"
 import { AlertTriangle, RefreshCw } from "lucide-react"
 
 export default function DashboardPage() {
+  const { data: session, status } = useSession()
+  const router = useRouter()
   const [tasks, setTasks] = useState<TaskWithOccurrences[]>([])
   const [granularity, setGranularity] = useState<Granularity>("WEEK")
   const [activeViewNav, setActiveViewNav] = useState("Week")
@@ -361,6 +365,10 @@ export default function DashboardPage() {
   }
 
   const openAddModal = () => {
+    if (status === "unauthenticated") {
+      router.push("/signup")
+      return
+    }
     setEditingTask(null)
     setIsAddModalOpen(true)
   }
@@ -495,7 +503,7 @@ export default function DashboardPage() {
       {/* Footer */}
       <footer className="border-t border-[var(--border)] bg-[var(--card)] py-6 mt-12">
         <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between text-xs text-[var(--muted-foreground)] gap-4">
-          <div>© 2024 Serene Habit. Stay Mindful.</div>
+          <div>© 2026 Serene Habit. Stay Mindful.</div>
           <div className="flex items-center gap-6">
             <a href="#" className="hover:text-[var(--foreground)] transition-colors">Privacy</a>
             <a href="/settings" className="hover:text-[var(--foreground)] transition-colors">Settings</a>
