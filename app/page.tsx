@@ -15,6 +15,7 @@ import { DashboardSkeleton } from "@/components/DashboardSkeleton"
 import { OnboardingModal } from "@/components/OnboardingModal"
 import { HeaderNav } from "@/components/HeaderNav"
 import { Status, Category, Recurrence } from "@/lib/types"
+import { ConsistencyHeatmap } from "@/components/ConsistencyHeatmap"
 import { AlertTriangle, RefreshCw, Plus } from "lucide-react"
 
 export default function DashboardPage() {
@@ -401,11 +402,15 @@ export default function DashboardPage() {
               />
             </div>
 
-            {/* BOTTOM ROW: Top 10 panel */}
-            <div className="flex border-t border-[var(--border)] shrink-0 min-h-[200px]">
-              <div className="flex-1 p-4 border-r border-[var(--border)]">
-                <p className="text-[10px] font-bold tracking-widest uppercase text-[var(--muted-foreground)] mb-2">Consistency Trend</p>
-                <MonthlyCompletionChart data={analyticsData.timeSeries} compact />
+            {/* BOTTOM ROW: Heatmap + Top 10 */}
+            <div className="flex border-t border-[var(--border)] shrink-0 min-h-[280px]">
+              <div className="flex-1 p-4 border-r border-[var(--border)] overflow-hidden">
+                <ConsistencyHeatmap
+                  tasks={tasks}
+                  columns={columns}
+                  selectedYear={selectedYear}
+                  selectedMonth={selectedMonth}
+                />
               </div>
               <div className="w-[240px] shrink-0 p-4">
                 <TopHabitsPanel tasks={tasks} />
