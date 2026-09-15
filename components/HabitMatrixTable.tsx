@@ -1,10 +1,9 @@
 "use client"
 
-import React from "react"
+import React, { useMemo } from "react"
 import { Task, Occurrence, Category, Recurrence, Status } from "@prisma/client"
 import { CheckCircle2, XCircle, Circle, MinusCircle, Sun, Brain, BookOpen, Heart, Edit2, Trash2, Flame } from "lucide-react"
 import { calculateStreaks } from "@/lib/streaks"
-import { StreakHeatmap } from "@/components/StreakHeatmap"
 import { EmptyState } from "@/components/EmptyState"
 
 export interface TaskWithOccurrences extends Task {
@@ -23,6 +22,7 @@ export interface ColumnDay {
 interface HabitMatrixTableProps {
   tasks: TaskWithOccurrences[]
   columns: ColumnDay[]
+  daysInPeriod?: number
   onToggleStatus: (occurrenceId: string, currentStatus: Status, taskId: string, dateStr: string) => void
   onEditTask: (task: TaskWithOccurrences) => void
   onDeleteTask: (taskId: string) => void
@@ -32,11 +32,67 @@ interface HabitMatrixTableProps {
 export function HabitMatrixTable({
   tasks,
   columns,
+  daysInPeriod,
   onToggleStatus,
   onEditTask,
   onDeleteTask,
   onAddTask,
 }: HabitMatrixTableProps) {
+  const goal = daysInPeriod ?? columns.length
+
+  // Group columns for overlapping headers
+  const columnGroups = useMemo(() => {
+    const groups: { label: string; cols: ColumnDay[] }[] = []
+    if (columns.length === 0) return groups
+
+    const isYearView = columns[0].key.length === 7 // YYYY-MM
+    const isMonthView = columns.length > 7 && !isYearView
+
+    if (isYearView) {
+      // Group by Quarters
+      let currentGroup: ColumnDay[] = []
+      let qNum = 1
+      columns.forEach((col, i) => {
+        currentGroup.push(col)
+        if (currentGroup.length === 3 || i === columns.length - 1) {
+          groups.push({ label: `Q${qNum++}`, cols: currentGroup })
+          currentGroup = []
+        }
+      })
+    } else if (isMonthView) {
+      // Group by Weeks (Monday to Sunday)
+      let currentGroup: ColumnDay[] = []
+      let wNum = 1
+      columns.forEach((col, i) => {
+        // Start a new group if it's Monday AND we already have elements in the current group
+        if (col.dayLabel === "Mon" && currentGroup.length > 0) {
+          groups.push({ label: `Week ${wNum++}`, cols: currentGroup })
+          currentGroup = []
+        }
+        currentGroup.push(col)
+        
+        // Final group
+        if (i === columns.length - 1) {
+          groups.push({ label: `Week ${wNum++}`, cols: currentGroup })
+        }
+      })
+    } else {
+      // Day / Week views
+      groups.push({ label: "Current View", cols: columns })
+    }
+
+    return groups
+  }, [columns])
+
+  const groupBoundaries = useMemo(() => {
+    const boundaries = new Set<string>()
+    columnGroups.forEach((g, i) => {
+      if (i < columnGroups.length - 1) {
+        boundaries.add(g.cols[g.cols.length - 1].key)
+      }
+    })
+    return boundaries
+  }, [columnGroups])
 
   // Get pastel background color by category
   const getCategoryColor = (category: Category | null) => {
@@ -85,7 +141,6 @@ export function HabitMatrixTable({
 
   // Render clickable status icon per cell
   const renderStatusCell = (task: TaskWithOccurrences, columnKey: string) => {
-    // Match occurrence by exact date key or month prefix (YYYY-MM)
     const occ = task.occurrences.find(
       (o) => o.date === columnKey || o.date.startsWith(columnKey)
     )
@@ -145,30 +200,50 @@ export function HabitMatrixTable({
     <div className="w-full overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-xs relative">
       <table className="w-full text-left border-collapse min-w-[680px] sm:min-w-[760px]">
         <thead>
-          <tr className="border-b border-[var(--border)] bg-[var(--muted)]/40 text-xs font-semibold text-[var(--muted-foreground)]">
-            {/* Pinned Header Cell */}
-            <th className="py-3 px-4 w-[240px] sm:w-[280px] sticky left-0 z-20 bg-[var(--card)] border-r border-[var(--border)] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+          {/* Tier 1 Header: Groupings (Weeks/Quarters) */}
+          <tr className="border-b border-[var(--border)] bg-[var(--muted)]/60 text-xs font-semibold text-[var(--muted-foreground)]">
+            <th 
+              rowSpan={2} 
+              className="py-3 px-4 w-[240px] sm:w-[280px] sticky left-0 z-20 bg-[var(--card)] border-r border-[var(--border)] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] align-bottom pb-4"
+            >
               Habit / Scheduled
             </th>
-            {columns.map((col) => (
+            {columnGroups.map((group, i) => (
               <th
-                key={col.key}
-                className={`py-3 px-3 text-center min-w-[60px] ${
-                  col.isToday ? "bg-[var(--accent)]/50 text-[var(--foreground)]" : ""
+                key={i}
+                colSpan={group.cols.length}
+                className={`py-2 px-3 text-center border-b border-[var(--border)] ${
+                  i < columnGroups.length - 1 ? "border-r-2 border-[var(--border)]" : ""
                 }`}
               >
-                <div className="flex flex-col items-center">
-                  <span>{col.dayLabel}</span>
-                  <span className="text-[10px] font-normal opacity-80">{col.dateLabel}</span>
-                  {col.isToday && (
-                    <span className="text-[9px] font-bold text-[var(--primary)] mt-0.5">
-                      (Today)
-                    </span>
-                  )}
-                </div>
+                {group.label}
               </th>
             ))}
-            <th className="py-3 px-4 text-right w-[140px]">8-Week Trend</th>
+            <th rowSpan={2} className="py-3 px-4 text-center w-[120px] align-bottom pb-4 border-l-2 border-[var(--border)]">Analytics</th>
+          </tr>
+          {/* Tier 2 Header: Individual Days */}
+          <tr className="border-b border-[var(--border)] bg-[var(--muted)]/20 text-xs font-semibold text-[var(--muted-foreground)]">
+            {columns.map((col) => {
+              const isBoundary = groupBoundaries.has(col.key)
+              return (
+                <th
+                  key={col.key}
+                  className={`py-2 px-3 text-center min-w-[60px] ${
+                    isBoundary ? "border-r-2 border-[var(--border)]" : ""
+                  } ${col.isToday ? "bg-[var(--accent)]/50 text-[var(--foreground)]" : ""}`}
+                >
+                  <div className="flex flex-col items-center">
+                    <span>{col.dayLabel}</span>
+                    <span className="text-[10px] font-normal opacity-80">{col.dateLabel}</span>
+                    {col.isToday && (
+                      <span className="text-[9px] font-bold text-[var(--primary)] mt-0.5">
+                        (Today)
+                      </span>
+                    )}
+                  </div>
+                </th>
+              )
+            })}
           </tr>
         </thead>
         <tbody className="divide-y divide-[var(--border)] text-sm">
@@ -192,7 +267,6 @@ export function HabitMatrixTable({
                     isHotStreak ? "bg-orange-50/50 dark:bg-orange-950/20" : ""
                   }`}
                 >
-                  {/* Pinned Habit Name & Time (Sticky Column on Mobile) */}
                   <td className="py-3.5 px-4 font-medium text-[var(--foreground)] sticky left-0 z-10 bg-[var(--card)] border-r border-[var(--border)] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] group-hover:bg-[var(--card)]">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5 sm:gap-3">
@@ -227,7 +301,6 @@ export function HabitMatrixTable({
                         </div>
                       </div>
 
-                      {/* Edit / Delete Row Action Buttons */}
                       <div className="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 sm:gap-1 transition-opacity">
                         <button
                           onClick={() => onEditTask(task)}
@@ -247,35 +320,37 @@ export function HabitMatrixTable({
                     </div>
                   </td>
 
-                  {/* Dynamic Columns */}
-                  {columns.map((col) => (
-                    <td
-                      key={col.key}
-                      className={`py-3.5 px-2 text-center align-middle ${
-                        col.isToday ? "bg-[var(--accent)]/20" : ""
-                      }`}
-                    >
-                      <div className="flex items-center justify-center">
-                        {renderStatusCell(task, col.key)}
-                      </div>
-                    </td>
-                  ))}
-
-                  {/* 8-Week Trend Column */}
-                  <td className="py-3.5 px-4 text-right align-middle">
-                    <div className="flex items-center justify-end gap-2">
-                      <span
-                        className="px-2 py-0.5 rounded-full text-[11px] font-bold text-white shadow-2xs shrink-0"
-                        style={{ backgroundColor: color }}
+                  {columns.map((col) => {
+                    const isBoundary = groupBoundaries.has(col.key)
+                    return (
+                      <td
+                        key={col.key}
+                        className={`py-3.5 px-2 text-center align-middle ${
+                          isBoundary ? "border-r-2 border-[var(--border)]" : ""
+                        } ${col.isToday ? "bg-[var(--accent)]/20" : ""}`}
                       >
-                        {rate}%
-                      </span>
-                      <div className="w-[110px] shrink-0">
-                        <StreakHeatmap
-                          occurrences={task.occurrences as any}
-                          weeks={8}
-                          compact
-                        />
+                        <div className="flex items-center justify-center">
+                          {renderStatusCell(task, col.key)}
+                        </div>
+                      </td>
+                    )
+                  })}
+
+                  <td className="py-3.5 px-4 text-center align-middle border-l-2 border-[var(--border)]">
+                    <div className="flex items-center justify-center gap-2 text-xs">
+                      <div className="flex flex-col items-center">
+                        <span className="text-[10px] text-[var(--muted-foreground)]">Goal</span>
+                        <span className="font-bold text-[var(--foreground)]">{goal}</span>
+                      </div>
+                      <div className="w-px h-8 bg-[var(--border)]" />
+                      <div className="flex flex-col items-center">
+                        <span className="text-[10px] text-[var(--muted-foreground)]">Done</span>
+                        <span
+                          className="font-bold"
+                          style={{ color }}
+                        >
+                          {task.occurrences.filter((o) => o.status === Status.DONE).length}
+                        </span>
                       </div>
                     </div>
                   </td>

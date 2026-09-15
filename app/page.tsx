@@ -1,28 +1,31 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useCallback } from "react"
 import { toast } from "sonner"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
-import { HeaderNav } from "@/components/HeaderNav"
-import { GranularityTabs, Granularity } from "@/components/GranularityTabs"
+import { DashboardSidebar } from "@/components/DashboardSidebar"
+import { OverallStatsPanel } from "@/components/OverallStatsPanel"
+import { TopHabitsPanel } from "@/components/TopHabitsPanel"
 import { HabitMatrixTable, TaskWithOccurrences, ColumnDay } from "@/components/HabitMatrixTable"
 import { MonthlyCompletionChart } from "@/components/MonthlyCompletionChart"
-import { ConsistencyScoreCard } from "@/components/ConsistencyScoreCard"
-import { CategoryDistributionChart } from "@/components/CategoryDistributionChart"
 import { AddEditTaskModal, TaskFormData } from "@/components/AddEditTaskModal"
 import { TaskDetailModal } from "@/components/TaskDetailModal"
 import { DashboardSkeleton } from "@/components/DashboardSkeleton"
 import { OnboardingModal } from "@/components/OnboardingModal"
+import { HeaderNav } from "@/components/HeaderNav"
 import { Status, Category, Recurrence } from "@/lib/types"
-import { AlertTriangle, RefreshCw } from "lucide-react"
+import { AlertTriangle, RefreshCw, Plus } from "lucide-react"
 
 export default function DashboardPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
+
+  const today = new Date()
+  const [selectedYear, setSelectedYear] = useState(today.getFullYear())
+  const [selectedMonth, setSelectedMonth] = useState(today.getMonth())
+
   const [tasks, setTasks] = useState<TaskWithOccurrences[]>([])
-  const [granularity, setGranularity] = useState<Granularity>("WEEK")
-  const [activeViewNav, setActiveViewNav] = useState("Week")
   const [columns, setColumns] = useState<ColumnDay[]>([])
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<TaskFormData | null>(null)
@@ -31,142 +34,42 @@ export default function DashboardPage() {
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [analyticsData, setAnalyticsData] = useState({
-    consistencyScore: 82,
-    scoreChange: "+5% this week",
-    timeSeries: [
-      { period: "W1", done: 12, missed: 3 },
-      { period: "W2", done: 14, missed: 2 },
-      { period: "W3", done: 10, missed: 5 },
-      { period: "W4", done: 15, missed: 1 },
-    ],
+    consistencyScore: 0,
+    scoreChange: "",
+    timeSeries: [] as { period: string; done: number; missed: number }[],
     categoryDistribution: [] as { name: string; value: number }[],
   })
 
-  // Dynamically generate column headers based on Granularity (DAY, WEEK, MONTH, YEAR)
-  const computeColumnsForGranularity = (mode: Granularity): ColumnDay[] => {
-    const today = new Date()
-    const todayKey = today.toISOString().split("T")[0]
+  const daysInSelectedMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate()
 
-    if (mode === "DAY") {
-      // 7 Days centered around Today
-      const cols: ColumnDay[] = []
+  // Compute all days in the selected month as columns
+  const computeMonthColumns = useCallback(
+    (year: number, month: number): ColumnDay[] => {
+      const todayKey = today.toISOString().split("T")[0]
       const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-
-      for (let i = -3; i <= 3; i++) {
-        const d = new Date(today)
-        d.setDate(today.getDate() + i)
-        const key = d.toISOString().split("T")[0]
-        const dateNum = d.getDate()
-
-        cols.push({
-          key,
-          dayLabel: dayNames[d.getDay()],
-          dateLabel: `${dateNum}`,
-          isToday: key === todayKey,
-        })
-      }
-      return cols
-    }
-
-    if (mode === "WEEK") {
-      // Current Week (Mon to Sun)
-      const currentDay = today.getDay()
-      const mondayOffset = currentDay === 0 ? -6 : 1 - currentDay
-
-      const cols: ColumnDay[] = []
-      const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(today)
-        d.setDate(today.getDate() + mondayOffset + i)
-
-        const key = d.toISOString().split("T")[0]
-        const dateNum = d.getDate()
-        const suffix =
-          dateNum % 10 === 1 && dateNum !== 11
-            ? "st"
-            : dateNum % 10 === 2 && dateNum !== 12
-            ? "nd"
-            : dateNum % 10 === 3 && dateNum !== 13
-            ? "rd"
-            : "th"
-
-        cols.push({
-          key,
-          dayLabel: dayNames[i],
-          dateLabel: `${dateNum}${suffix}`,
-          isToday: key === todayKey,
-        })
-      }
-      return cols
-    }
-
-    if (mode === "MONTH") {
-      // All days of the current month
-      const year = today.getFullYear()
-      const month = today.getMonth()
       const daysInMonth = new Date(year, month + 1, 0).getDate()
-      const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
       const cols: ColumnDay[] = []
 
       for (let d = 1; d <= daysInMonth; d++) {
         const date = new Date(year, month, d)
         const key = date.toISOString().split("T")[0]
-        const suffix =
-          d % 10 === 1 && d !== 11
-            ? "st"
-            : d % 10 === 2 && d !== 12
-            ? "nd"
-            : d % 10 === 3 && d !== 13
-            ? "rd"
-            : "th"
         cols.push({
           key,
           dayLabel: dayNames[date.getDay()],
-          dateLabel: `${d}${suffix}`,
+          dateLabel: `${d}`,
           isToday: key === todayKey,
         })
       }
       return cols
-    }
+    },
+    []
+  )
 
-    if (mode === "YEAR") {
-      // All 12 months of the current year
-      const year = today.getFullYear()
-      const currentMonthIndex = today.getMonth()
-      const monthNames = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-      ]
-      const cols: ColumnDay[] = []
-
-      for (let m = 0; m < 12; m++) {
-        const key = `${year}-${String(m + 1).padStart(2, "0")}`
-        cols.push({
-          key,
-          dayLabel: monthNames[m],
-          dateLabel: `${year}`,
-          isToday: m === currentMonthIndex,
-        })
-      }
-      return cols
-    }
-
-    return []
-  }
-
-  // Fetch tasks for the current column view range
-  const fetchTasksForColumns = async (cols: ColumnDay[]) => {
+  const fetchTasksForColumns = useCallback(async (cols: ColumnDay[]) => {
     if (!cols || cols.length === 0) return
-
     try {
-      let start = cols[0].key
-      let end = cols[cols.length - 1].key
-
-      // Expand month key format YYYY-MM to full dates for API query
-      if (start.length === 7) start = `${start}-01`
-      if (end.length === 7) end = `${end}-28`
-
+      const start = cols[0].key
+      const end = cols[cols.length - 1].key
       const res = await fetch(`/api/tasks?start=${start}&end=${end}`)
       if (res.ok) {
         const data = await res.json()
@@ -179,9 +82,9 @@ export default function DashboardPage() {
       console.error("Error fetching tasks:", err)
       setFetchError("Could not load your habits. Check your connection and try again.")
     }
-  }
+  }, [])
 
-  const fetchAnalytics = async () => {
+  const fetchAnalytics = useCallback(async () => {
     try {
       const res = await fetch("/api/analytics")
       if (res.ok) {
@@ -196,32 +99,27 @@ export default function DashboardPage() {
     } catch (err) {
       console.error("Error fetching analytics:", err)
     }
-  }
+  }, [])
 
-  // Re-compute columns and refetch data whenever granularity changes
+  // Load when selected year/month changes
   useEffect(() => {
-    const newCols = computeColumnsForGranularity(granularity)
+    const newCols = computeMonthColumns(selectedYear, selectedMonth)
     setColumns(newCols)
-
-    const loadData = async () => {
+    const load = async () => {
       setIsLoading(true)
       await Promise.all([fetchTasksForColumns(newCols), fetchAnalytics()])
       setIsLoading(false)
     }
-    loadData()
-  }, [granularity])
+    load()
+  }, [selectedYear, selectedMonth, computeMonthColumns, fetchTasksForColumns, fetchAnalytics])
 
-  // Check if we should show onboarding (only after load is complete)
   useEffect(() => {
     if (!isLoading && tasks.length === 0) {
       const done = localStorage.getItem("onboarding_complete")
-      if (!done) {
-        setShowOnboarding(true)
-      }
+      if (!done) setShowOnboarding(true)
     }
   }, [isLoading, tasks.length])
 
-  // Toggle cell occurrence status with optimistic UI updates
   const handleToggleStatus = async (
     occurrenceId: string,
     currentStatus: Status,
@@ -236,7 +134,6 @@ export default function DashboardPage() {
     }
     const nextStatus = statusCycle[currentStatus] || Status.DONE
 
-    // Optimistic UI update
     setTasks((prevTasks) =>
       prevTasks.map((t) => {
         if (t.id !== taskId) return t
@@ -249,7 +146,6 @@ export default function DashboardPage() {
       })
     )
 
-    // Toast for marking done
     if (nextStatus === Status.DONE) {
       toast.success("Marked as done! 🔥", { duration: 2000 })
     }
@@ -268,10 +164,8 @@ export default function DashboardPage() {
     }
   }
 
-  // Create or Update task
   const handleSaveTask = async (data: TaskFormData) => {
     if (editingTask && editingTask.id) {
-      // Update
       const res = await fetch(`/api/tasks/${editingTask.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -286,7 +180,6 @@ export default function DashboardPage() {
         toast.error(`Error updating habit: ${errData.error || "Please check your DATABASE_URL."}`)
       }
     } else {
-      // Optimistically insert new task into UI immediately
       const tempId = `temp-${Date.now()}`
       const tempOccurrences = columns.map((col) => ({
         id: `occ-${tempId}-${col.key}`,
@@ -318,7 +211,6 @@ export default function DashboardPage() {
 
       setTasks((prev) => [...prev, optimisticTask])
 
-      // Post to API
       const res = await fetch("/api/tasks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -327,7 +219,6 @@ export default function DashboardPage() {
 
       if (res.ok) {
         toast.success(`Habit "${data.title}" created! 🌱`)
-        // Mark onboarding as done on first task creation
         localStorage.setItem("onboarding_complete", "1")
         setShowOnboarding(false)
         fetchTasksForColumns(columns)
@@ -342,13 +233,10 @@ export default function DashboardPage() {
     setEditingTask(null)
   }
 
-  // Delete task
   const handleDeleteTask = async (taskId: string) => {
     if (!confirm("Are you sure you want to delete this habit?")) return
-
     const prevTasks = tasks
     setTasks((prev) => prev.filter((t) => t.id !== taskId))
-
     try {
       const res = await fetch(`/api/tasks/${taskId}`, { method: "DELETE" })
       if (res.ok) {
@@ -373,101 +261,143 @@ export default function DashboardPage() {
     setIsAddModalOpen(true)
   }
 
+  // Overall stats
+  const totalCompleted = tasks.reduce(
+    (sum, t) => sum + t.occurrences.filter((o) => o.status === Status.DONE).length,
+    0
+  )
+  const totalGoal = tasks.length * daysInSelectedMonth
+
+  // Weekly progress series for chart
+  const weeklyTimeSeries = (() => {
+    const weeks: { period: string; done: number; missed: number }[] = []
+    let wNum = 1
+    let bucketStart = 0
+
+    for (let i = 0; i < columns.length; i++) {
+      const isLast = i === columns.length - 1
+      const nextIsMon = i + 1 < columns.length && columns[i + 1].dayLabel === "Mon"
+
+      if (nextIsMon || isLast) {
+        const bucket = columns.slice(bucketStart, i + 1)
+        const done = tasks.reduce((s, t) => {
+          return s + t.occurrences.filter((o) => bucket.some((c) => c.key === o.date) && o.status === Status.DONE).length
+        }, 0)
+        const missed = tasks.reduce((s, t) => {
+          return s + t.occurrences.filter((o) => bucket.some((c) => c.key === o.date) && o.status === Status.MISSED).length
+        }, 0)
+        weeks.push({ period: `W${wNum++}`, done, missed })
+        bucketStart = i + 1
+      }
+    }
+    return weeks
+  })()
+
   return (
     <div className="min-h-screen flex flex-col bg-[var(--background)] text-[var(--foreground)] font-sans antialiased">
-      {/* Header Bar */}
+      {/* Top Nav */}
       <HeaderNav
         onAddHabitClick={openAddModal}
-        activeView={activeViewNav}
-        onViewChange={(v) => {
-          setActiveViewNav(v)
-          if (v === "Today") setGranularity("DAY")
-          else if (v === "Week") setGranularity("WEEK")
-          else if (v === "Month") setGranularity("MONTH")
-          else if (v === "Year") setGranularity("YEAR")
-        }}
+        activeView="Month"
       />
 
-      {/* Loading skeleton */}
       {isLoading ? (
         <DashboardSkeleton />
       ) : (
-        <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-8 space-y-8">
-          {/* Title Header Section */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-extrabold tracking-tight text-[var(--foreground)]">
-                Habit Matrix
-              </h1>
-              <p className="text-sm text-[var(--muted-foreground)] max-w-2xl mt-1 leading-relaxed">
-                A high-density overview of your daily rhythms. Track consistency, identify patterns, and adjust your schedules for mindful growth.
-              </p>
+        <div className="flex flex-1 overflow-hidden">
+          {/* Left Sidebar */}
+          <DashboardSidebar
+            selectedYear={selectedYear}
+            selectedMonth={selectedMonth}
+            onYearChange={(y) => setSelectedYear(y)}
+            onMonthChange={(m) => setSelectedMonth(m)}
+          />
+
+          {/* Main Content */}
+          <main className="flex-1 flex flex-col overflow-auto">
+
+            {/* TOP ROW: Charts + Overall Stats */}
+            <div className="flex border-b border-[var(--border)] shrink-0">
+              {/* Daily Progress Chart */}
+              <div className="flex-1 p-4 border-r border-[var(--border)] min-w-0">
+                <p className="text-[10px] font-bold tracking-widest uppercase text-[var(--muted-foreground)] mb-2">Daily Progress</p>
+                <MonthlyCompletionChart data={analyticsData.timeSeries} compact />
+              </div>
+              {/* Weekly Progress Chart */}
+              <div className="flex-1 p-4 border-r border-[var(--border)] min-w-0">
+                <p className="text-[10px] font-bold tracking-widest uppercase text-[var(--muted-foreground)] mb-2">Weekly Progress</p>
+                <MonthlyCompletionChart data={weeklyTimeSeries} compact />
+              </div>
+              {/* Overall Stats */}
+              <div className="w-[200px] shrink-0 p-4">
+                <OverallStatsPanel goal={totalGoal} completed={totalCompleted} />
+              </div>
             </div>
 
-            <GranularityTabs
-              activeTab={granularity}
-              onTabChange={(g) => setGranularity(g)}
-            />
-          </div>
+            {/* Error Banner */}
+            {fetchError && (
+              <div className="flex items-center gap-3 px-4 py-2 bg-red-50 dark:bg-red-950/30 border-b border-red-200 dark:border-red-900 text-red-700 dark:text-red-400 text-xs">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span className="flex-1">{fetchError}</span>
+                <button
+                  onClick={() => {
+                    setFetchError(null)
+                    fetchTasksForColumns(columns)
+                    fetchAnalytics()
+                  }}
+                  className="flex items-center gap-1 text-xs font-medium underline-offset-2 hover:underline"
+                >
+                  <RefreshCw className="w-3 h-3" /> Retry
+                </button>
+              </div>
+            )}
 
-          {/* Inline error banner */}
-          {fetchError && (
-            <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-400 text-sm">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span className="flex-1">{fetchError}</span>
-              <button
-                onClick={() => {
-                  setFetchError(null)
-                  fetchTasksForColumns(columns)
-                  fetchAnalytics()
+            {/* MATRIX: Habit rows */}
+            <div className="flex-1 overflow-auto p-0">
+              <div className="flex items-center justify-between px-4 py-2 border-b border-[var(--border)] bg-[var(--card)]">
+                <h2 className="text-xs font-bold tracking-widest uppercase text-[var(--muted-foreground)]">My Habits</h2>
+                <button
+                  onClick={openAddModal}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Habit
+                </button>
+              </div>
+              <HabitMatrixTable
+                tasks={tasks}
+                columns={columns}
+                daysInPeriod={daysInSelectedMonth}
+                onToggleStatus={handleToggleStatus}
+                onAddTask={openAddModal}
+                onEditTask={(task) => {
+                  setEditingTask({
+                    id: task.id,
+                    title: task.title,
+                    category: task.category || Category.PERSONAL,
+                    recurrence: (task.recurrence as Recurrence) || Recurrence.DAILY,
+                    scheduledTime: task.scheduledTime || "08:00 AM",
+                    startDate: new Date(task.startDate).toISOString().split("T")[0],
+                    emailReminderEnabled: task.emailReminderEnabled,
+                  })
+                  setIsAddModalOpen(true)
                 }}
-                className="flex items-center gap-1.5 text-xs font-medium underline-offset-2 hover:underline shrink-0"
-              >
-                <RefreshCw className="w-3.5 h-3.5" /> Retry
-              </button>
-            </div>
-          )}
-
-          {/* Analytics Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-            <div className="lg:col-span-2">
-              <MonthlyCompletionChart data={analyticsData.timeSeries} />
-            </div>
-            <div className="lg:col-span-1 h-full">
-              <ConsistencyScoreCard
-                score={analyticsData.consistencyScore}
-                scoreChange={analyticsData.scoreChange}
-                onViewInsights={() => {
-                  if (tasks.length > 0) setSelectedTaskForDetail(tasks[0])
-                }}
+                onDeleteTask={handleDeleteTask}
               />
             </div>
-            <div className="lg:col-span-1 h-full">
-              <CategoryDistributionChart data={analyticsData.categoryDistribution} />
-            </div>
-          </div>
 
-          {/* Core Spreadsheet Habit Matrix Table */}
-          <HabitMatrixTable
-            tasks={tasks}
-            columns={columns}
-            onToggleStatus={handleToggleStatus}
-            onAddTask={openAddModal}
-            onEditTask={(task) => {
-              setEditingTask({
-                id: task.id,
-                title: task.title,
-                category: task.category || Category.PERSONAL,
-                recurrence: (task.recurrence as Recurrence) || Recurrence.DAILY,
-                scheduledTime: task.scheduledTime || "08:00 AM",
-                startDate: new Date(task.startDate).toISOString().split("T")[0],
-                emailReminderEnabled: task.emailReminderEnabled,
-              })
-              setIsAddModalOpen(true)
-            }}
-            onDeleteTask={handleDeleteTask}
-          />
-        </main>
+            {/* BOTTOM ROW: Top 10 panel */}
+            <div className="flex border-t border-[var(--border)] shrink-0 min-h-[200px]">
+              <div className="flex-1 p-4 border-r border-[var(--border)]">
+                <p className="text-[10px] font-bold tracking-widest uppercase text-[var(--muted-foreground)] mb-2">Consistency Trend</p>
+                <MonthlyCompletionChart data={analyticsData.timeSeries} compact />
+              </div>
+              <div className="w-[240px] shrink-0 p-4">
+                <TopHabitsPanel tasks={tasks} />
+              </div>
+            </div>
+          </main>
+        </div>
       )}
 
       {/* Modals */}
@@ -487,7 +417,6 @@ export default function DashboardPage() {
         onClose={() => setSelectedTaskForDetail(null)}
       />
 
-      {/* Onboarding modal — shown once on first visit with no tasks */}
       {showOnboarding && (
         <OnboardingModal
           onComplete={async (data) => {
@@ -500,9 +429,8 @@ export default function DashboardPage() {
         />
       )}
 
-      {/* Footer */}
-      <footer className="border-t border-[var(--border)] bg-[var(--card)] py-6 mt-12">
-        <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between text-xs text-[var(--muted-foreground)] gap-4">
+      <footer className="border-t border-[var(--border)] bg-[var(--card)] py-4 shrink-0">
+        <div className="px-6 flex flex-col sm:flex-row items-center justify-between text-xs text-[var(--muted-foreground)] gap-2">
           <div>© 2026 Serene Habit. Stay Mindful.</div>
           <div className="flex items-center gap-6">
             <a href="#" className="hover:text-[var(--foreground)] transition-colors">Privacy</a>
@@ -514,3 +442,4 @@ export default function DashboardPage() {
     </div>
   )
 }
+

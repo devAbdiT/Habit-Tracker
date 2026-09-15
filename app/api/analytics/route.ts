@@ -133,13 +133,33 @@ export async function GET(request: NextRequest) {
       value,
     }))
 
-    // Monthly / Weekly Time Series data for charts (Done vs Missed per period)
-    const timeSeries = [
-      { period: "W1", done: Math.max(totalDone, 12), missed: Math.max(totalMissed, 3) },
-      { period: "W2", done: Math.max(totalDone + 2, 14), missed: Math.max(totalMissed - 1, 2) },
-      { period: "W3", done: Math.max(totalDone - 1, 10), missed: Math.max(totalMissed + 2, 5) },
-      { period: "W4", done: Math.max(totalDone, 8), missed: Math.max(totalMissed, 1) },
-    ]
+    // Real Weekly Time Series — group occurrences by ISO week number
+    const weekBuckets: Record<string, { done: number; missed: number }> = {}
+
+    tasks.forEach((task) => {
+      task.occurrences.forEach((o) => {
+        // Get ISO week number
+        const d = new Date(o.date)
+        const startOfYear = new Date(d.getFullYear(), 0, 1)
+        const weekNum = Math.ceil(
+          ((d.getTime() - startOfYear.getTime()) / 86400000 + startOfYear.getDay() + 1) / 7
+        )
+        const key = `W${weekNum}`
+        if (!weekBuckets[key]) weekBuckets[key] = { done: 0, missed: 0 }
+        if (o.status === Status.DONE) weekBuckets[key].done++
+        if (o.status === Status.MISSED) weekBuckets[key].missed++
+      })
+    })
+
+    // Sort by week number and take last 8 weeks
+    const timeSeries = Object.entries(weekBuckets)
+      .sort((a, b) => {
+        const numA = parseInt(a[0].replace("W", ""))
+        const numB = parseInt(b[0].replace("W", ""))
+        return numA - numB
+      })
+      .slice(-8)
+      .map(([period, counts]) => ({ period, ...counts }))
 
     return NextResponse.json({
       consistencyScore: overallScore,
