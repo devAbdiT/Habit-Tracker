@@ -156,30 +156,30 @@ export function HabitMatrixTable({
         return (
           <button
             onClick={() => onToggleStatus(occ.id, occ.status, task.id, occ.date)}
-            className="p-1 rounded-full hover:opacity-75 transition-opacity cursor-pointer"
+            className="p-0.5 rounded-full hover:opacity-75 transition-opacity cursor-pointer"
             title="Completed (Click to change)"
           >
-            <CheckCircle2 className="w-5 h-5 text-[var(--status-done)] fill-[var(--status-done)]/10" />
+            <CheckCircle2 className="w-4 h-4 text-[var(--status-done)] fill-[var(--status-done)]/10" />
           </button>
         )
       case Status.MISSED:
         return (
           <button
             onClick={() => onToggleStatus(occ.id, occ.status, task.id, occ.date)}
-            className="p-1 rounded-full hover:opacity-75 transition-opacity cursor-pointer"
+            className="p-0.5 rounded-full hover:opacity-75 transition-opacity cursor-pointer"
             title="Missed (Click to change)"
           >
-            <XCircle className="w-5 h-5 text-[var(--status-missed)] fill-[var(--status-missed)]/10" />
+            <XCircle className="w-4 h-4 text-[var(--status-missed)] fill-[var(--status-missed)]/10" />
           </button>
         )
       case Status.SKIPPED:
         return (
           <button
             onClick={() => onToggleStatus(occ.id, occ.status, task.id, occ.date)}
-            className="p-1 rounded-full hover:opacity-75 transition-opacity cursor-pointer"
+            className="p-0.5 rounded-full hover:opacity-75 transition-opacity cursor-pointer"
             title="Skipped (Click to change)"
           >
-            <MinusCircle className="w-5 h-5 text-[var(--status-skipped)] fill-[var(--status-skipped)]/10" />
+            <MinusCircle className="w-4 h-4 text-[var(--status-skipped)] fill-[var(--status-skipped)]/10" />
           </button>
         )
       case Status.PENDING:
@@ -187,10 +187,10 @@ export function HabitMatrixTable({
         return (
           <button
             onClick={() => onToggleStatus(occ.id, occ.status, task.id, occ.date)}
-            className="p-1 rounded-full hover:opacity-75 transition-opacity cursor-pointer"
+            className="p-0.5 rounded-full hover:opacity-75 transition-opacity cursor-pointer"
             title="Pending (Click to mark done)"
           >
-            <Circle className="w-5 h-5 text-[var(--status-pending)] stroke-[1.5]" />
+            <Circle className="w-4 h-4 text-[var(--status-pending)] stroke-[1.5]" />
           </button>
         )
     }
@@ -201,10 +201,10 @@ export function HabitMatrixTable({
       <table className="w-full text-left border-collapse min-w-[680px] sm:min-w-[760px]">
         <thead>
           {/* Tier 1 Header: Groupings (Weeks/Quarters) */}
-          <tr className="border-b border-[var(--border)] bg-[var(--muted)]/60 text-xs font-semibold text-[var(--muted-foreground)]">
+          <tr className="border-b border-[var(--border)] bg-[var(--muted)]/60 text-[11px] font-semibold text-[var(--muted-foreground)]">
             <th 
               rowSpan={2} 
-              className="py-3 px-4 w-[240px] sm:w-[280px] sticky left-0 z-20 bg-[var(--card)] border-r border-[var(--border)] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] align-bottom pb-4"
+              className="py-2 px-3 w-[220px] sm:w-[240px] sticky left-0 z-20 bg-[var(--card)] border-r border-[var(--border)] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] align-bottom pb-2"
             >
               Habit / Scheduled
             </th>
@@ -212,29 +212,29 @@ export function HabitMatrixTable({
               <th
                 key={i}
                 colSpan={group.cols.length}
-                className={`py-2 px-3 text-center border-b border-[var(--border)] ${
+                className={`py-1.5 px-2 text-center border-b border-[var(--border)] ${
                   i < columnGroups.length - 1 ? "border-r-2 border-[var(--border)]" : ""
                 }`}
               >
                 {group.label}
               </th>
             ))}
-            <th rowSpan={2} className="py-3 px-4 text-center w-[120px] align-bottom pb-4 border-l-2 border-[var(--border)]">Analytics</th>
+            <th rowSpan={2} className="py-2 px-3 text-center w-[100px] align-bottom pb-2 border-l-2 border-[var(--border)]">Analytics</th>
           </tr>
           {/* Tier 2 Header: Individual Days */}
-          <tr className="border-b border-[var(--border)] bg-[var(--muted)]/20 text-xs font-semibold text-[var(--muted-foreground)]">
+          <tr className="border-b border-[var(--border)] bg-[var(--muted)]/20 text-[10px] font-semibold text-[var(--muted-foreground)]">
             {columns.map((col) => {
               const isBoundary = groupBoundaries.has(col.key)
               return (
                 <th
                   key={col.key}
-                  className={`py-2 px-3 text-center min-w-[60px] ${
+                  className={`py-1 px-1.5 text-center min-w-[40px] ${
                     isBoundary ? "border-r-2 border-[var(--border)]" : ""
                   } ${col.isToday ? "bg-[var(--accent)]/50 text-[var(--foreground)]" : ""}`}
                 >
-                  <div className="flex flex-col items-center">
+                  <div className="flex flex-col items-center leading-tight">
                     <span>{col.dayLabel}</span>
-                    <span className="text-[10px] font-normal opacity-80">{col.dateLabel}</span>
+                    <span className="text-[9px] font-normal opacity-80">{col.dateLabel}</span>
                     {col.isToday && (
                       <span className="text-[9px] font-bold text-[var(--primary)] mt-0.5">
                         (Today)
@@ -267,18 +267,18 @@ export function HabitMatrixTable({
                     isHotStreak ? "bg-orange-50/50 dark:bg-orange-950/20" : ""
                   }`}
                 >
-                  <td className="py-3.5 px-4 font-medium text-[var(--foreground)] sticky left-0 z-10 bg-[var(--card)] border-r border-[var(--border)] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] group-hover:bg-[var(--card)]">
+                  <td className="py-2 px-3 font-medium text-[var(--foreground)] sticky left-0 z-10 bg-[var(--card)] border-r border-[var(--border)] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] group-hover:bg-[var(--card)]">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5 sm:gap-3">
+                      <div className="flex items-center gap-2 sm:gap-2.5">
                         <div
-                          className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shadow-xs shrink-0"
+                          className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center shadow-xs shrink-0"
                           style={{ backgroundColor: catBg }}
                         >
                           {getCategoryIcon(task.category)}
                         </div>
                         <div className="min-w-0">
-                          <div className="font-semibold text-xs sm:text-sm leading-tight text-[var(--foreground)] flex items-center gap-1.5 flex-wrap">
-                            <span className="truncate max-w-[130px] sm:max-w-[170px]">{task.title}</span>
+                          <div className="font-semibold text-[11px] sm:text-xs leading-tight text-[var(--foreground)] flex items-center gap-1 flex-wrap">
+                            <span className="truncate max-w-[110px] sm:max-w-[150px]">{task.title}</span>
                             {currentStreak > 0 && (
                               <div
                                 className={`flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
@@ -325,7 +325,7 @@ export function HabitMatrixTable({
                     return (
                       <td
                         key={col.key}
-                        className={`py-3.5 px-2 text-center align-middle ${
+                        className={`py-2 px-1 text-center align-middle ${
                           isBoundary ? "border-r-2 border-[var(--border)]" : ""
                         } ${col.isToday ? "bg-[var(--accent)]/20" : ""}`}
                       >
@@ -336,8 +336,8 @@ export function HabitMatrixTable({
                     )
                   })}
 
-                  <td className="py-3.5 px-4 text-center align-middle border-l-2 border-[var(--border)]">
-                    <div className="flex items-center justify-center gap-2 text-xs">
+                  <td className="py-2 px-3 text-center align-middle border-l-2 border-[var(--border)]">
+                    <div className="flex items-center justify-center gap-2 text-[10px]">
                       <div className="flex flex-col items-center">
                         <span className="text-[10px] text-[var(--muted-foreground)]">Goal</span>
                         <span className="font-bold text-[var(--foreground)]">{goal}</span>

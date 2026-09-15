@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import React, { useState } from "react"
 import { TaskWithOccurrences } from "@/components/HabitMatrixTable"
@@ -38,7 +38,12 @@ export function ConsistencyHeatmap({ tasks, columns, selectedYear, selectedMonth
   } | null>(null)
 
   // Build a map: date string -> { done, total, pct }
-  const dayMap: Record<string, { done: number; total: number; pct: number }> = {}
+  const dayMap: Record<string, { done: number; total: number; pct: number | null }> = {}
+  
+  // Get today's date as YYYY-MM-DD in local time
+  const today = new Date()
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+
   columns.forEach((col) => {
     let done = 0; let total = 0
     tasks.forEach((t) => {
@@ -48,7 +53,14 @@ export function ConsistencyHeatmap({ tasks, columns, selectedYear, selectedMonth
         if (occ.status === Status.DONE) done++
       }
     })
-    dayMap[col.key] = { done, total, pct: total > 0 ? done / total : 0 }
+    
+    let pct: number | null = null
+    // Only calculate a percentage (and potentially show red) if the day is not in the future
+    if (col.key <= todayStr && total > 0) {
+      pct = done / total
+    }
+    
+    dayMap[col.key] = { done, total, pct }
   })
 
   // Build a 7-row (Mon-Sun) x N-col (weeks) grid for the selected month
