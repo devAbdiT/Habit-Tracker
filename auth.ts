@@ -1,5 +1,6 @@
 import NextAuth from "next-auth"
 import Credentials from "next-auth/providers/credentials"
+import Google from "next-auth/providers/google"
 import { PrismaAdapter } from "@auth/prisma-adapter"
 import { prisma } from "@/lib/prisma"
 import bcrypt from "bcryptjs"
@@ -12,6 +13,10 @@ export const authConfig: NextAuthConfig = {
     // Credentials provider with no authorize() — authorize() uses Node APIs (Prisma/bcrypt)
     // and cannot run on the Edge. The actual check happens in the full auth below.
     Credentials({}),
+    Google({
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    }),
   ],
   callbacks: {
     async jwt({ token, user }) {
