@@ -3,6 +3,8 @@ import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { SettingsForm } from "@/components/SettingsForm"
 import { HeaderNav } from "@/components/HeaderNav"
+import Link from "next/link"
+import { ArrowLeft } from "lucide-react"
 
 export default async function SettingsPage() {
   const session = await auth()
@@ -27,6 +29,16 @@ export default async function SettingsPage() {
     <div className="min-h-screen bg-[var(--background)]">
       <HeaderNav />
       <main className="max-w-3xl mx-auto px-4 py-8">
+        <div className="mb-6">
+          <Link 
+            href="/" 
+            className="inline-flex items-center gap-2 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to Dashboard
+          </Link>
+        </div>
+        
         <h1 className="text-3xl font-bold tracking-tight mb-8">Settings</h1>
         
         <div className="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 shadow-xs">

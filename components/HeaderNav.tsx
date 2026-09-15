@@ -49,14 +49,14 @@ export function HeaderNav({
   return (
     <header className="w-full border-b border-[var(--border)] bg-[var(--card)] px-4 sm:px-6 py-3.5 flex items-center justify-between sticky top-0 z-30 shadow-2xs">
       {/* Brand / Logo */}
-      <div className="flex items-center gap-2.5">
+      <Link href="/" className="flex items-center gap-2.5 hover:opacity-90 transition-opacity">
         <div className="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shadow-xs">
           <Sparkles className="w-4 h-4" />
         </div>
         <span className="font-bold text-lg tracking-tight text-[var(--foreground)]">
           Serene Habit
         </span>
-      </div>
+      </Link>
 
       {/* Nav View Filter Links */}
       {activeView && onViewChange && (
