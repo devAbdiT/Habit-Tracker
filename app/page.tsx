@@ -268,7 +268,22 @@ export default function DashboardPage() {
   )
   const totalGoal = tasks.length * daysInSelectedMonth
 
-  // Weekly progress series for chart
+  // Daily progress series — done/missed counts per day in the selected month
+  const dailyTimeSeries = columns.map((col) => {
+    let done = 0
+    let missed = 0
+    tasks.forEach((t) => {
+      t.occurrences.forEach((o) => {
+        if (o.date === col.key) {
+          if (o.status === Status.DONE) done++
+          else if (o.status === Status.MISSED) missed++
+        }
+      })
+    })
+    return { period: col.dateLabel, done, missed }
+  })
+
+  // Weekly progress series — done/missed counts grouped by week (Mon-Sun)
   const weeklyTimeSeries = (() => {
     const weeks: { period: string; done: number; missed: number }[] = []
     let wNum = 1
@@ -321,7 +336,7 @@ export default function DashboardPage() {
               {/* Daily Progress Chart */}
               <div className="flex-1 p-4 border-r border-[var(--border)] min-w-0">
                 <p className="text-[10px] font-bold tracking-widest uppercase text-[var(--muted-foreground)] mb-2">Daily Progress</p>
-                <MonthlyCompletionChart data={analyticsData.timeSeries} compact />
+                <MonthlyCompletionChart data={dailyTimeSeries} compact />
               </div>
               {/* Weekly Progress Chart */}
               <div className="flex-1 p-4 border-r border-[var(--border)] min-w-0">
