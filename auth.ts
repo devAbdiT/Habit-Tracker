@@ -9,15 +9,7 @@ import type { NextAuthConfig } from "next-auth"
 // Edge-safe config — no Prisma, no bcrypt. Used ONLY by middleware.
 export const authConfig: NextAuthConfig = {
   session: { strategy: "jwt" },
-  providers: [
-    // Credentials provider with no authorize() — authorize() uses Node APIs (Prisma/bcrypt)
-    // and cannot run on the Edge. The actual check happens in the full auth below.
-    Credentials({}),
-    Google({
-      clientId: process.env.GOOGLE_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    }),
-  ],
+  providers: [], // Providers are defined in the main NextAuth config below to avoid duplicates
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
@@ -42,6 +34,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,
   adapter: PrismaAdapter(prisma),
   providers: [
+    Google({
+      clientId: process.env.AUTH_GOOGLE_ID,
+      clientSecret: process.env.AUTH_GOOGLE_SECRET,
+    }),
     Credentials({
       name: "Credentials",
       credentials: {

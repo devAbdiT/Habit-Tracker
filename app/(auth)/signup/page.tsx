@@ -115,6 +115,7 @@ export default function SignUpPage() {
         </div>
 
         <button
+          type="button"
           onClick={() => signIn("google", { callbackUrl: "/" })}
           className="w-full flex items-center justify-center gap-2 bg-transparent border border-[var(--border)] text-[var(--foreground)] py-2.5 rounded-lg font-medium hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
         >
