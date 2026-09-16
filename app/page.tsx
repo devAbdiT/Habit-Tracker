@@ -16,6 +16,7 @@ import { OnboardingModal } from "@/components/OnboardingModal"
 import { HeaderNav } from "@/components/HeaderNav"
 import { Status, Category, Recurrence } from "@/lib/types"
 import { ConsistencyHeatmap } from "@/components/ConsistencyHeatmap"
+import { WeeklySummaryCard } from "@/components/WeeklySummaryCard"
 import { AlertTriangle, RefreshCw, Plus } from "lucide-react"
 
 export default function DashboardPage() {
@@ -331,6 +332,7 @@ export default function DashboardPage() {
 
           {/* Main Content */}
           <main className="flex-1 flex flex-col overflow-auto">
+            <WeeklySummaryCard />
 
             {/* TOP ROW: Charts + Overall Stats */}
             <div className="flex flex-col xl:flex-row border-b border-[var(--border)] shrink-0">
