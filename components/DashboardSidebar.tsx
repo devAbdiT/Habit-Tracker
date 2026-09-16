@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import React from "react"
 import { Sparkles, Settings } from "lucide-react"
@@ -25,7 +25,7 @@ export function DashboardSidebar({
   const years = [2024, 2025, 2026, 2027]
 
   return (
-    <aside className="flex flex-col bg-[var(--card)] border-r border-[var(--border)] p-4 gap-6 w-[180px] shrink-0">
+    <aside className="flex flex-col md:flex-col bg-[var(--card)] border-b md:border-b-0 md:border-r border-[var(--border)] p-4 gap-6 w-full md:w-[180px] shrink-0">
       <div className="flex flex-col items-center gap-2 pt-2">
         <div className="w-10 h-10 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shadow-md">
           <Sparkles className="w-5 h-5" />

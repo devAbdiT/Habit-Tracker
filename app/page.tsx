@@ -320,7 +320,7 @@ export default function DashboardPage() {
       {isLoading ? (
         <DashboardSkeleton />
       ) : (
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
           {/* Left Sidebar */}
           <DashboardSidebar
             selectedYear={selectedYear}
@@ -333,19 +333,19 @@ export default function DashboardPage() {
           <main className="flex-1 flex flex-col overflow-auto">
 
             {/* TOP ROW: Charts + Overall Stats */}
-            <div className="flex border-b border-[var(--border)] shrink-0">
+            <div className="flex flex-col xl:flex-row border-b border-[var(--border)] shrink-0">
               {/* Daily Progress Chart */}
-              <div className="flex-1 p-4 border-r border-[var(--border)] min-w-0">
+              <div className="flex-1 p-4 border-b xl:border-b-0 xl:border-r border-[var(--border)] min-w-0">
                 <p className="text-[10px] font-bold tracking-widest uppercase text-[var(--muted-foreground)] mb-2">Daily Progress</p>
                 <MonthlyCompletionChart data={dailyTimeSeries} compact />
               </div>
               {/* Weekly Progress Chart */}
-              <div className="flex-1 p-4 border-r border-[var(--border)] min-w-0">
+              <div className="flex-1 p-4 border-b xl:border-b-0 xl:border-r border-[var(--border)] min-w-0">
                 <p className="text-[10px] font-bold tracking-widest uppercase text-[var(--muted-foreground)] mb-2">Weekly Progress</p>
                 <MonthlyCompletionChart data={weeklyTimeSeries} compact />
               </div>
               {/* Overall Stats */}
-              <div className="w-[200px] shrink-0 p-4">
+              <div className="w-full xl:w-[200px] shrink-0 p-4">
                 <OverallStatsPanel goal={totalGoal} completed={totalCompleted} />
               </div>
             </div>
@@ -403,8 +403,8 @@ export default function DashboardPage() {
             </div>
 
             {/* BOTTOM ROW: Heatmap + Top 10 */}
-            <div className="flex border-t border-[var(--border)] shrink-0 min-h-[280px]">
-              <div className="flex-1 p-4 border-r border-[var(--border)] overflow-hidden">
+            <div className="flex flex-col xl:flex-row border-t border-[var(--border)] shrink-0 min-h-[280px]">
+              <div className="flex-1 p-4 border-b xl:border-b-0 xl:border-r border-[var(--border)] overflow-hidden">
                 <ConsistencyHeatmap
                   tasks={tasks}
                   columns={columns}
@@ -412,7 +412,7 @@ export default function DashboardPage() {
                   selectedMonth={selectedMonth}
                 />
               </div>
-              <div className="w-[240px] shrink-0 p-4">
+              <div className="w-full xl:w-[240px] shrink-0 p-4">
                 <TopHabitsPanel tasks={tasks} />
               </div>
             </div>
