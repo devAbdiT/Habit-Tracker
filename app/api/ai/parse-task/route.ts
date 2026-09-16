@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { geminiModel } from "@/lib/gemini";
+import { generateContentWithFallback } from "@/lib/gemini";
 import { Category, Recurrence } from "@/lib/types";
 
 // In-memory rate limiting map
@@ -59,7 +59,7 @@ User input:
 `;
 
     // Force structured JSON output
-    const result = await geminiModel.generateContent({
+    const result = await generateContentWithFallback({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: {
         responseMimeType: "application/json",

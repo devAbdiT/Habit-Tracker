@@ -14,7 +14,8 @@ export function WeeklySummaryCard() {
     try {
       const res = await fetch(`/api/ai/weekly-summary${force ? "?force=true" : ""}`)
       if (!res.ok) {
-        throw new Error("Failed to fetch summary")
+        const errText = await res.text()
+        throw new Error(`Failed to fetch summary: ${res.status} ${errText}`)
       }
       const data = await res.json()
       if (data.summary) {
@@ -35,7 +36,21 @@ export function WeeklySummaryCard() {
   }, [])
 
   if (error && !summary) {
-    return null // Fail silently if no previous summary exists
+    return (
+      <div className="bg-[var(--primary)]/5 dark:bg-[var(--primary)]/10 border border-[var(--primary)]/20 p-4 rounded-xl flex items-center justify-between m-4 text-xs text-[var(--muted-foreground)]">
+        <div className="flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-[var(--primary)]" />
+          <span>Couldn't generate weekly insights right now.</span>
+        </div>
+        <button
+          onClick={() => fetchSummary(true)}
+          disabled={loading}
+          className="flex items-center gap-1 text-[var(--primary)] hover:underline font-medium cursor-pointer"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Retry
+        </button>
+      </div>
+    )
   }
 
   if (!summary && !loading) {

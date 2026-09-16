@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { geminiModel } from "@/lib/gemini";
+import { generateContentWithFallback } from "@/lib/gemini";
 import { Status } from "@prisma/client";
 
 // Global cache for weekly summaries
@@ -81,7 +81,7 @@ Data:
 ${promptData}
 `;
 
-    const result = await geminiModel.generateContent({
+    const result = await generateContentWithFallback({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: {
         responseMimeType: "application/json",
@@ -104,6 +104,6 @@ ${promptData}
   } catch (error) {
     console.error("Weekly Summary API Error:", error);
     // Silent fail for nice-to-have features
-    return NextResponse.json({ error: "Failed to generate summary" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to generate summary", details: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
 }
