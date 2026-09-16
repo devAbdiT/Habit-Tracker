@@ -2,6 +2,7 @@
 
 import React from "react"
 import { Sparkles, Settings } from "lucide-react"
+import { signOut } from "next-auth/react"
 import Link from "next/link"
 
 const MONTH_NAMES = [
@@ -82,6 +83,13 @@ export function DashboardSidebar({
           <Settings className="w-3.5 h-3.5" />
           Settings
         </Link>
+        <button
+          onClick={() => signOut({ callbackUrl: "/signin" })}
+          className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-[var(--muted-foreground)] hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors w-full text-left"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+          Sign out
+        </button>
       </div>
     </aside>
   )
