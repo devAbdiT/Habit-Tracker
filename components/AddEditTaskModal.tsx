@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from "react"
 import { Category, Recurrence } from "@/lib/types"
-import { X, Calendar, Clock, Tag, RefreshCw } from "lucide-react"
+import { X, Calendar, Clock, Tag, RefreshCw, Sparkles } from "lucide-react"
+import { toast } from "sonner"
 
 export interface TaskFormData {
   id?: string
@@ -36,6 +37,38 @@ export function AddEditTaskModal({
     emailReminderEnabled: true,
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [naturalText, setNaturalText] = useState("")
+  const [isParsing, setIsParsing] = useState(false)
+
+  const handleParse = async () => {
+    if (!naturalText.trim()) return
+    setIsParsing(true)
+    try {
+      const res = await fetch("/api/ai/parse-task", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: naturalText })
+      })
+      if (!res.ok) {
+        throw new Error("Parse failed")
+      }
+      const data = await res.json()
+      
+      setFormData(prev => ({
+        ...prev,
+        title: data.title || prev.title,
+        recurrence: data.recurrence || prev.recurrence,
+        scheduledTime: data.scheduledTime || prev.scheduledTime,
+        category: data.category || prev.category
+      }))
+      setNaturalText("")
+      toast.success("Parsed successfully! Review the fields below.")
+    } catch (e) {
+      toast.error("Couldn't parse that — try the form below")
+    } finally {
+      setIsParsing(false)
+    }
+  }
 
   useEffect(() => {
     if (initialData) {
@@ -84,8 +117,42 @@ export function AddEditTaskModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
+        <div className="space-y-4">
+          {/* Natural Language Input */}
+          {!initialData && (
+            <div className="bg-[var(--primary)]/5 dark:bg-[var(--primary)]/10 border border-[var(--primary)]/20 p-3 rounded-lg flex flex-col gap-2">
+              <label className="text-xs font-semibold text-[var(--primary)] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                Describe your task in plain English
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="e.g. remind me to study React every weekday at 4pm"
+                  value={naturalText}
+                  onChange={(e) => setNaturalText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault()
+                      handleParse()
+                    }
+                  }}
+                  className="flex-1 px-3 py-2 text-sm rounded-md border border-[var(--primary)]/30 bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-all placeholder:text-[var(--primary)]/40"
+                />
+                <button
+                  type="button"
+                  onClick={handleParse}
+                  disabled={isParsing || !naturalText.trim()}
+                  className="px-3 py-2 bg-[var(--primary)] text-[var(--primary-foreground)] rounded-md text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity"
+                >
+                  {isParsing ? "..." : "Auto-fill"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
             <label className="block text-xs font-medium text-[var(--muted-foreground)] mb-1">
               Habit Title
             </label>
@@ -195,6 +262,7 @@ export function AddEditTaskModal({
             </button>
           </div>
         </form>
+        </div>
       </div>
     </div>
   )
