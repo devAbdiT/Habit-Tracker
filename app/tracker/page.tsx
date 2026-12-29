@@ -8,9 +8,12 @@ import { useRouter } from "next/navigation"
 import {
   ChevronLeft,
   ChevronRight,
-  Plus,
   AlertTriangle,
   RefreshCw,
+  CheckCircle2,
+  XCircle,
+  MinusCircle,
+  Circle,
 } from "lucide-react"
 import { AppShell } from "@/components/AppShell"
 import { HeaderNav } from "@/components/HeaderNav"
@@ -19,6 +22,7 @@ import { AddEditTaskModal, TaskFormData } from "@/components/AddEditTaskModal"
 import { TaskDetailModal } from "@/components/TaskDetailModal"
 import { DashboardSkeleton } from "@/components/DashboardSkeleton"
 import { EmptyState } from "@/components/EmptyState"
+import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Status, Category, Recurrence } from "@/lib/types"
 import { formatDateKey } from "@/lib/date"
@@ -44,14 +48,13 @@ function buildColumnsForView(view: TrackerView, anchorDate: Date): ColumnDay[] {
       {
         key,
         dayLabel: DAY_NAMES[anchorDate.getDay()],
-        dateLabel: `${anchorDate.getDate()} ${MONTH_ABBR[anchorDate.getMonth()]}`,
+        dateLabel: `${anchorDate.getDate()}`,
         isToday: key === todayKey,
       },
     ]
   }
 
   if (view === "Week") {
-    // Start week on Monday
     const monday = new Date(anchorDate)
     monday.setHours(0, 0, 0, 0)
     const offset = (monday.getDay() + 6) % 7
@@ -64,7 +67,7 @@ function buildColumnsForView(view: TrackerView, anchorDate: Date): ColumnDay[] {
       return {
         key,
         dayLabel: DAY_NAMES[d.getDay()],
-        dateLabel: `${d.getDate()} ${MONTH_ABBR[d.getMonth()]}`,
+        dateLabel: `${d.getDate()}`,
         isToday: key === todayKey,
       }
     })
@@ -105,6 +108,7 @@ export default function TrackerPage() {
   const { status } = useSession()
   const router = useRouter()
 
+  // Default to Week view on phones so cells remain large and easy to tap
   const [view, setView] = useState<TrackerView>("Month")
   const [anchorDate, setAnchorDate] = useState(() => new Date())
   const [tasks, setTasks] = useState<TaskWithOccurrences[]>([])
@@ -114,6 +118,12 @@ export default function TrackerPage() {
   const [editingTask, setEditingTask] = useState<TaskFormData | null>(null)
   const [selectedTaskForDetail, setSelectedTaskForDetail] =
     useState<TaskWithOccurrences | null>(null)
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setView("Week")
+    }
+  }, [])
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -176,14 +186,14 @@ export default function TrackerPage() {
   const periodHeading = useMemo(() => {
     if (view === "Day") {
       return anchorDate.toLocaleDateString(undefined, {
-        weekday: "short",
+        weekday: "long",
         month: "long",
         day: "numeric",
         year: "numeric",
       })
     }
     if (view === "Week") {
-      return `${columns[0].dateLabel} – ${columns[columns.length - 1].dateLabel}, ${anchorDate.getFullYear()}`
+      return `Week of ${columns[0].key}`
     }
     if (view === "Month") {
       return `${MONTH_NAMES[anchorDate.getMonth()]} ${anchorDate.getFullYear()}`
@@ -277,8 +287,9 @@ export default function TrackerPage() {
     <AppShell>
       <div className="min-h-screen flex flex-col bg-[var(--background)]">
         <HeaderNav
+          pageTitle="Tracker"
           activeView={view}
-          onViewChange={(v) => setView(v as TrackerView)}
+          onViewChange={(v) => setView(v === "Today" ? "Day" : (v as TrackerView))}
           onAddHabitClick={() => {
             setEditingTask(null)
             setIsAddModalOpen(true)
@@ -288,25 +299,27 @@ export default function TrackerPage() {
         {status === "loading" || status === "unauthenticated" || isLoading ? (
           <DashboardSkeleton />
         ) : (
-          <main className="flex-1 p-4 sm:p-6 space-y-4 min-w-0">
-            {/* Controls Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 min-w-0">
+            {/* Period Controls */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h1 className="text-2xl font-bold tracking-tight">Habit Tracker</h1>
-                <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
+                <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--foreground)]">
                   {periodHeading}
+                </h2>
+                <p className="text-sm text-[var(--muted-foreground)] mt-0.5">
+                  Click any cell to cycle Done, Missed, Skipped, or Pending.
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {/* Mobile / Compact View Switcher */}
-                <div className="flex md:hidden rounded-lg border border-[var(--border)] bg-[var(--card)] p-0.5">
+                {/* Mobile / Tablet View Switcher */}
+                <div className="flex lg:hidden rounded-xl border border-[var(--border)] bg-[var(--card)] p-1">
                   {(["Day", "Week", "Month", "Year"] as TrackerView[]).map((v) => (
                     <button
                       key={v}
                       type="button"
                       onClick={() => setView(v)}
-                      className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                      className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
                         view === v
                           ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
                           : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
@@ -317,8 +330,8 @@ export default function TrackerPage() {
                   ))}
                 </div>
 
-                {/* Period Navigation */}
-                <div className="flex items-center gap-1">
+                {/* Period Prev / Today / Next */}
+                <div className="flex items-center gap-1.5">
                   <Button
                     variant="outline"
                     size="icon"
@@ -343,34 +356,92 @@ export default function TrackerPage() {
                     <ChevronRight className="w-4 h-4" />
                   </Button>
                 </div>
-
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setEditingTask(null)
-                    setIsAddModalOpen(true)
-                  }}
-                >
-                  <Plus className="w-4 h-4" />
-                  Add Habit
-                </Button>
               </div>
             </div>
 
             {fetchError && (
-              <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--card)] text-sm">
+              <Card className="p-4 flex items-center gap-3">
                 <AlertTriangle className="w-4 h-4 text-[var(--primary)] shrink-0" />
-                <span className="flex-1 text-[var(--muted-foreground)]">{fetchError}</span>
+                <span className="flex-1 text-sm text-[var(--muted-foreground)]">{fetchError}</span>
                 <Button variant="outline" size="sm" onClick={fetchTasks}>
                   <RefreshCw className="w-3.5 h-3.5" />
                   Retry
                 </Button>
-              </div>
+              </Card>
             )}
 
-            {/* Matrix Table */}
-            {view === "Year" ? (
-              <div className="w-full overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-xs">
+            {/* View Body */}
+            {view === "Day" ? (
+              <Card className="overflow-hidden">
+                {tasks.length === 0 ? (
+                  <EmptyState
+                    onAddTask={() => {
+                      setEditingTask(null)
+                      setIsAddModalOpen(true)
+                    }}
+                  />
+                ) : (
+                  <ul className="divide-y divide-[var(--border)]">
+                    {tasks.map((task) => {
+                      const dayKey = columns[0].key
+                      const occ = task.occurrences.find((o) => o.date === dayKey)
+                      const statusLabel = occ
+                        ? occ.status.charAt(0) + occ.status.slice(1).toLowerCase()
+                        : "Not scheduled"
+                      const statusIcon = (() => {
+                        if (!occ) return <Circle className="w-5 h-5 text-[var(--muted-foreground)] opacity-30" />
+                        switch (occ.status) {
+                          case Status.DONE:
+                            return <CheckCircle2 className="w-5 h-5 text-[var(--status-done)] fill-[var(--status-done)]/10" />
+                          case Status.MISSED:
+                            return <XCircle className="w-5 h-5 text-[var(--status-missed)] fill-[var(--status-missed)]/10" />
+                          case Status.SKIPPED:
+                            return <MinusCircle className="w-5 h-5 text-[var(--status-skipped)] fill-[var(--status-skipped)]/10" />
+                          case Status.PENDING:
+                          default:
+                            return <Circle className="w-5 h-5 text-[var(--status-pending)] stroke-[1.75]" />
+                        }
+                      })()
+
+                      return (
+                        <li key={task.id} className="p-4 sm:px-6 flex items-center justify-between gap-4">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTaskForDetail(task)}
+                            className="text-left min-w-0 flex-1 cursor-pointer group"
+                          >
+                            <p className="text-[15px] font-medium text-[var(--foreground)] truncate group-hover:underline">
+                              {task.title}
+                            </p>
+                            {task.scheduledTime && (
+                              <p className="text-xs text-[var(--muted-foreground)] tabular-nums mt-0.5">
+                                {task.scheduledTime}
+                              </p>
+                            )}
+                          </button>
+
+                          {occ ? (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(occ.id, occ.status, task.id)}
+                              className="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--muted)] text-sm font-medium transition-colors cursor-pointer shrink-0"
+                            >
+                              {statusIcon}
+                              <span>{statusLabel}</span>
+                            </button>
+                          ) : (
+                            <span className="text-xs text-[var(--muted-foreground)] shrink-0">
+                              Not scheduled
+                            </span>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </Card>
+            ) : view === "Year" ? (
+              <div className="w-full overflow-x-auto max-h-[70vh] rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-soft)]">
                 {tasks.length === 0 ? (
                   <EmptyState
                     onAddTask={() => {
@@ -380,25 +451,30 @@ export default function TrackerPage() {
                   />
                 ) : (
                   <table className="w-full text-left border-collapse min-w-[780px]">
-                    <thead>
-                      <tr className="border-b border-[var(--border)] bg-[var(--muted)]/50 text-[11px] font-semibold text-[var(--muted-foreground)]">
-                        <th className="py-3 px-4 sticky left-0 z-10 bg-[var(--card)] border-r border-[var(--border)] w-[220px]">
+                    <thead className="sticky top-0 z-20 bg-[var(--card)]">
+                      <tr className="border-b border-[var(--border)] text-xs font-medium text-[var(--muted-foreground)]">
+                        <th className="py-3.5 px-5 sticky left-0 z-30 bg-[var(--card)] border-r border-[var(--border)] w-[240px]">
                           Habit
                         </th>
                         {columns.map((col) => (
-                          <th key={col.key} className="py-3 px-2 text-center">
+                          <th
+                            key={col.key}
+                            className={`py-3.5 px-2 text-center ${
+                              col.isToday ? "bg-[var(--accent)] text-[var(--primary)] font-semibold" : ""
+                            }`}
+                          >
                             {col.dayLabel}
                           </th>
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[var(--border)] text-xs">
+                    <tbody className="divide-y divide-[var(--border)] text-sm">
                       {tasks.map((task) => (
-                        <tr key={task.id} className="hover:bg-[var(--muted)]/20">
-                          <td className="py-3 px-4 font-semibold sticky left-0 z-10 bg-[var(--card)] border-r border-[var(--border)]">
+                        <tr key={task.id} className="hover:bg-[var(--muted)]/25">
+                          <td className="py-3.5 px-5 font-medium sticky left-0 z-10 bg-[var(--card)] border-r border-[var(--border)]">
                             <Link
                               href={`/habits/${task.id}`}
-                              className="hover:underline truncate block max-w-[190px]"
+                              className="hover:underline truncate block max-w-[200px]"
                             >
                               {task.title}
                             </Link>
@@ -407,17 +483,10 @@ export default function TrackerPage() {
                             const monthOccs = task.occurrences.filter((o) =>
                               o.date.startsWith(col.key)
                             )
-                            const done = monthOccs.filter(
-                              (o) => o.status === Status.DONE
-                            ).length
-                            const missed = monthOccs.filter(
-                              (o) => o.status === Status.MISSED
-                            ).length
+                            const done = monthOccs.filter((o) => o.status === Status.DONE).length
+                            const missed = monthOccs.filter((o) => o.status === Status.MISSED).length
                             const evaluated = done + missed
-                            const pct =
-                              evaluated > 0
-                                ? Math.round((done / evaluated) * 100)
-                                : null
+                            const pct = evaluated > 0 ? Math.round((done / evaluated) * 100) : null
                             const color =
                               pct === null
                                 ? "var(--muted-foreground)"
@@ -428,13 +497,16 @@ export default function TrackerPage() {
                                 : "var(--threshold-low)"
 
                             return (
-                              <td key={col.key} className="py-3 px-2 text-center">
+                              <td
+                                key={col.key}
+                                className={`py-3.5 px-2 text-center tabular-nums ${
+                                  col.isToday ? "bg-[var(--accent)]/40" : ""
+                                }`}
+                              >
                                 {pct === null ? (
-                                  <span className="text-[var(--muted-foreground)] opacity-50">
-                                    —
-                                  </span>
+                                  <span className="text-[var(--muted-foreground)] opacity-40">—</span>
                                 ) : (
-                                  <span className="font-bold" style={{ color }}>
+                                  <span className="font-semibold" style={{ color }}>
                                     {pct}%
                                   </span>
                                 )}
