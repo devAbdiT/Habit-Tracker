@@ -5,6 +5,7 @@ import { Plus, Sparkles } from "lucide-react"
 import { useSession } from "next-auth/react"
 import Link from "next/link"
 import { ThemeToggle } from "@/components/ThemeToggle"
+import { AccountMenu } from "@/components/AccountMenu"
 import { Button } from "@/components/ui/button"
 
 interface HeaderNavProps {
@@ -20,10 +21,6 @@ export function HeaderNav({
 }: HeaderNavProps) {
   const { data: session } = useSession()
   const views = ["Today", "Week", "Month", "Year"]
-
-  const userInitial = session?.user?.name
-    ? session.user.name.charAt(0).toUpperCase()
-    : session?.user?.email?.charAt(0).toUpperCase() ?? "?"
 
   return (
     <header className="w-full border-b border-[var(--border)] bg-[var(--card)] px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-30 shadow-2xs">
@@ -75,14 +72,7 @@ export function HeaderNav({
           </Button>
         )}
 
-        {session?.user && (
-          <div
-            title={session.user.name ?? session.user.email ?? ""}
-            className="w-8 h-8 rounded-full bg-[var(--primary)] flex items-center justify-center text-[var(--primary-foreground)] text-xs font-bold cursor-default select-none"
-          >
-            {userInitial}
-          </div>
-        )}
+        <AccountMenu />
       </div>
     </header>
   )

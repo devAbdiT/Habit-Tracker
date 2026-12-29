@@ -11,15 +11,23 @@ export const authConfig: NextAuthConfig = {
   session: { strategy: "jwt" },
   providers: [], // Providers are defined in the main NextAuth config below to avoid duplicates
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
       if (user) {
         token.id = user.id
+        token.name = user.name
+      }
+      // Keep the JWT token in sync when the user edits their profile name
+      if (trigger === "update" && typeof session?.name === "string") {
+        token.name = session.name
       }
       return token
     },
     async session({ session, token }) {
       if (session.user && token.id) {
         session.user.id = token.id as string
+        if (typeof token.name === "string") {
+          session.user.name = token.name
+        }
       }
       return session
     },
