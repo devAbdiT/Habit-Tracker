@@ -4,16 +4,19 @@ import React from "react"
 import { TrendingUp, ArrowUpRight, Award } from "lucide-react"
 
 interface ConsistencyScoreCardProps {
-  score: number
-  scoreChange?: string
+  score: number | null
+  scoreChange?: string | null
   onViewInsights?: () => void
 }
 
 export function ConsistencyScoreCard({
-  score = 82,
-  scoreChange = "+5% this week",
+  score,
+  scoreChange,
   onViewInsights,
 }: ConsistencyScoreCardProps) {
+  const hasScore = score !== null && score !== undefined
+  const changeText = scoreChange || "No data yet"
+
   return (
     <div className="bg-[var(--card)] text-[var(--card-foreground)] rounded-xl p-6 border border-[var(--border)] shadow-xs flex flex-col justify-between h-[320px]">
       <div className="space-y-2">
@@ -24,17 +27,27 @@ export function ConsistencyScoreCard({
           </div>
         </div>
         <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">
-          You are maintaining a strong rhythm. Focus on evening reading to improve your overall matrix.
+          {hasScore
+            ? "Track your weekly momentum across all active habits."
+            : "Complete or log a few habits to unlock your consistency score."}
         </p>
       </div>
 
       <div className="my-4 flex items-baseline gap-3">
         <span className="text-5xl font-extrabold tracking-tight text-[var(--foreground)]">
-          {score}
+          {hasScore ? `${score}%` : "—"}
         </span>
-        <span className="flex items-center text-xs font-semibold text-[var(--status-done)] gap-0.5">
-          <TrendingUp className="w-3.5 h-3.5" />
-          {scoreChange}
+        <span
+          className={`flex items-center text-xs font-semibold gap-0.5 ${
+            changeText.startsWith("+")
+              ? "text-[var(--status-done)]"
+              : changeText.startsWith("-")
+              ? "text-[var(--status-missed)]"
+              : "text-[var(--muted-foreground)]"
+          }`}
+        >
+          {changeText.startsWith("+") && <TrendingUp className="w-3.5 h-3.5" />}
+          {changeText}
         </span>
       </div>
 

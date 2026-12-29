@@ -1,24 +1,10 @@
 import { prisma } from "@/lib/prisma"
 import { Task } from "@prisma/client"
 import { Recurrence, Status } from "@/lib/types"
+import { formatDateKey, parseDateKey } from "@/lib/date"
 
-/**
- * Format a Date object to YYYY-MM-DD string
- */
-export function formatDateKey(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, "0")
-  const day = String(date.getDate()).padStart(2, "0")
-  return `${year}-${month}-${day}`
-}
-
-/**
- * Parse YYYY-MM-DD string to a Date object at midnight local time
- */
-export function parseDateKey(dateStr: string): Date {
-  const [year, month, day] = dateStr.split("-").map(Number)
-  return new Date(year, month - 1, day)
-}
+// Re-export date helpers so existing server imports keep working
+export { formatDateKey, parseDateKey }
 
 /**
  * Check if a date matches the recurrence rule of a task

@@ -24,6 +24,7 @@ interface HabitMatrixTableProps {
   columns: ColumnDay[]
   daysInPeriod?: number
   onToggleStatus: (occurrenceId: string, currentStatus: Status, taskId: string, dateStr: string) => void
+  onSelectTask?: (task: TaskWithOccurrences) => void
   onEditTask: (task: TaskWithOccurrences) => void
   onDeleteTask: (taskId: string) => void
   onAddTask: () => void
@@ -34,6 +35,7 @@ export function HabitMatrixTable({
   columns,
   daysInPeriod,
   onToggleStatus,
+  onSelectTask,
   onEditTask,
   onDeleteTask,
   onAddTask,
@@ -130,7 +132,11 @@ export function HabitMatrixTable({
     const missedCount = occurrences.filter((o) => o.status === Status.MISSED).length
     const total = doneCount + missedCount
 
-    const rate = total > 0 ? Math.round((doneCount / total) * 100) : 85
+    if (total === 0) {
+      return { rate: null, color: "var(--muted-foreground)" }
+    }
+
+    const rate = Math.round((doneCount / total) * 100)
 
     let color = "var(--threshold-high)" // ≥80%
     if (rate < 50) color = "var(--threshold-low)"
@@ -269,7 +275,12 @@ export function HabitMatrixTable({
                 >
                   <td className="py-2 px-3 font-medium text-[var(--foreground)] sticky left-0 z-10 bg-[var(--card)] border-r border-[var(--border)] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] group-hover:bg-[var(--card)]">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 sm:gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => onSelectTask?.(task)}
+                        className="flex items-center gap-2 sm:gap-2.5 text-left min-w-0 flex-1 rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--primary)] cursor-pointer group/title"
+                        title="View habit details & activity history"
+                      >
                         <div
                           className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center shadow-xs shrink-0"
                           style={{ backgroundColor: catBg }}
@@ -278,7 +289,7 @@ export function HabitMatrixTable({
                         </div>
                         <div className="min-w-0">
                           <div className="font-semibold text-[11px] sm:text-xs leading-tight text-[var(--foreground)] flex items-center gap-1 flex-wrap">
-                            <span className="truncate max-w-[110px] sm:max-w-[150px]">{task.title}</span>
+                            <span className="truncate max-w-[110px] sm:max-w-[150px] group-hover/title:underline">{task.title}</span>
                             {currentStreak > 0 && (
                               <div
                                 className={`flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
@@ -299,7 +310,7 @@ export function HabitMatrixTable({
                             </div>
                           )}
                         </div>
-                      </div>
+                      </button>
 
                       <div className="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 sm:gap-1 transition-opacity">
                         <button

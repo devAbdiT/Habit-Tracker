@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react"
 import { Category, Recurrence } from "@/lib/types"
+import { formatDateKey } from "@/lib/date"
 import { X, Calendar, Clock, Tag, RefreshCw, Sparkles } from "lucide-react"
 import { toast } from "sonner"
 
@@ -33,7 +34,7 @@ export function AddEditTaskModal({
     category: Category.PERSONAL,
     recurrence: Recurrence.DAILY,
     scheduledTime: "08:00 AM",
-    startDate: new Date().toISOString().split("T")[0],
+    startDate: formatDateKey(new Date()),
     emailReminderEnabled: true,
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -79,7 +80,7 @@ export function AddEditTaskModal({
         category: Category.PERSONAL,
         recurrence: Recurrence.DAILY,
         scheduledTime: "08:00 AM",
-        startDate: new Date().toISOString().split("T")[0],
+        startDate: formatDateKey(new Date()),
         emailReminderEnabled: true,
       })
     }

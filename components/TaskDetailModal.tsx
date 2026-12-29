@@ -20,12 +20,18 @@ export function TaskDetailModal({ task, isOpen, onClose }: TaskDetailModalProps)
   const missedCount = occurrences.filter((o) => o.status === "MISSED").length
   const totalEvaluated = doneCount + missedCount
   const completionRate =
-    totalEvaluated > 0 ? Math.round((doneCount / totalEvaluated) * 100) : 0
+    totalEvaluated > 0 ? Math.round((doneCount / totalEvaluated) * 100) : null
 
   const { currentStreak, bestStreak } = calculateStreaks(occurrences, task as any)
 
   const rateColor =
-    completionRate >= 80 ? "#22A559" : completionRate >= 50 ? "#F5A623" : "#E5484D"
+    completionRate === null
+      ? "var(--muted-foreground)"
+      : completionRate >= 80
+      ? "var(--threshold-high)"
+      : completionRate >= 50
+      ? "var(--threshold-mid)"
+      : "var(--threshold-low)"
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
@@ -60,7 +66,7 @@ export function TaskDetailModal({ task, isOpen, onClose }: TaskDetailModalProps)
           <div className="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)]">
             <div className="text-[10px] text-[var(--muted-foreground)] uppercase font-semibold">Rate</div>
             <div className="text-xl font-bold mt-1" style={{ color: rateColor }}>
-              {completionRate}%
+              {completionRate !== null ? `${completionRate}%` : "—"}
             </div>
           </div>
 

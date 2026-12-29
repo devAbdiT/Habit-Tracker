@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { Resend } from "resend"
 import { getReminderEmailTemplate } from "@/lib/email-template"
 import { Status } from "@prisma/client"
+import { formatDateKeyInTimeZone } from "@/lib/date"
 
 // Note: Email works reliably across all devices/browsers with no permission prompt needed,
 // making it a good default for users who skip or deny push permission.
@@ -14,14 +15,16 @@ export async function GET(request: Request) {
   const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
 
   try {
-    // Verify a cron secret if configured (for security)
+    // Reject the request if CRON_SECRET is missing or does not match
     const authHeader = request.headers.get("authorization")
     const cronSecret = process.env.CRON_SECRET
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const today = new Date().toISOString().split("T")[0]
+    const { searchParams } = new URL(request.url)
+    const timeZone = searchParams.get("timezone") || process.env.APP_TIMEZONE
+    const today = formatDateKeyInTimeZone(new Date(), timeZone)
     
     // Find all occurrences for today that are pending and haven't had a reminder sent yet
     const pendingOccurrences = await prisma.occurrence.findMany({

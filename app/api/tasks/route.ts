@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { ensureOccurrencesForRange } from "@/lib/recurrence"
 import { Category, Recurrence } from "@/lib/types"
 import { auth } from "@/auth"
+import { formatDateKey } from "@/lib/date"
 
 export async function GET(request: NextRequest) {
   try {
@@ -82,8 +83,8 @@ export async function POST(request: NextRequest) {
     const twoWeeksLater = new Date(today)
     twoWeeksLater.setDate(today.getDate() + 14)
     
-    const startStr = today.toISOString().split("T")[0]
-    const endStr = twoWeeksLater.toISOString().split("T")[0]
+    const startStr = formatDateKey(today)
+    const endStr = formatDateKey(twoWeeksLater)
 
     await ensureOccurrencesForRange(startStr, endStr, userId)
 

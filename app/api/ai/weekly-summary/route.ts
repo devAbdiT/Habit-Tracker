@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { generateContentWithFallback } from "@/lib/gemini";
+import { generateContentWithFallback, isTransientGeminiError } from "@/lib/gemini";
 import { Status } from "@prisma/client";
+import { formatDateKey } from "@/lib/date";
 
 // Global cache for weekly summaries
 // Structure: Map<userId, { summary: string, expiresAt: number }>
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest) {
     const past7Days = Array.from({ length: 7 }).map((_, i) => {
       const d = new Date(today);
       d.setDate(today.getDate() - i);
-      return d.toISOString().split("T")[0];
+      return formatDateKey(d);
     });
 
     // Fetch occurrences for the last 7 days
@@ -102,8 +103,19 @@ ${promptData}
 
     return NextResponse.json({ summary });
   } catch (error) {
+    const isBusy = isTransientGeminiError(error);
+    if (isBusy) {
+      console.warn("Weekly summary temporarily unavailable: Gemini is experiencing high demand.");
+      return NextResponse.json(
+        { error: "AI insights are temporarily busy. Please try again in a moment." },
+        { status: 503 }
+      );
+    }
+
     console.error("Weekly Summary API Error:", error);
-    // Silent fail for nice-to-have features
-    return NextResponse.json({ error: "Failed to generate summary", details: error instanceof Error ? error.message : String(error) }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to generate summary" },
+      { status: 500 }
+    );
   }
 }
