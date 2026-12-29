@@ -46,13 +46,13 @@ export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname()
 
   return (
-    <div className="min-h-screen flex bg-[var(--background)] text-[var(--foreground)]">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-[240px] shrink-0 border-r border-[var(--border)] bg-[var(--card)] sticky top-0 h-screen">
+    <div className="min-h-dvh bg-[var(--background)] text-[var(--foreground)]">
+      {/* Desktop Sidebar — fixed full viewport height so it never shrinks or jumps when scrolling */}
+      <aside className="hidden md:flex flex-col fixed inset-y-0 left-0 z-30 w-[240px] border-r border-[var(--border)] bg-[var(--card)]">
         {/* Single Brand Logo */}
         <Link
           href="/dashboard"
-          className="h-16 flex items-center gap-3 px-6 border-b border-[var(--border)] hover:opacity-90 transition-opacity"
+          className="h-16 shrink-0 flex items-center gap-3 px-6 border-b border-[var(--border)] hover:opacity-90 transition-opacity"
         >
           <div className="w-8 h-8 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
@@ -63,7 +63,7 @@ export function AppShell({ children }: AppShellProps) {
         </Link>
 
         {/* Primary Links */}
-        <nav aria-label="Main navigation" className="flex-1 px-3 py-5 space-y-1">
+        <nav aria-label="Main navigation" className="flex-1 overflow-y-auto px-3 py-5 space-y-1">
           {DESKTOP_NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const isActive = pathname === href || pathname.startsWith(`${href}/`)
             return (
@@ -84,15 +84,15 @@ export function AppShell({ children }: AppShellProps) {
           })}
         </nav>
 
-        <div className="px-6 py-4 border-t border-[var(--border)]">
+        <div className="shrink-0 px-6 py-4 border-t border-[var(--border)]">
           <p className="text-xs text-[var(--muted-foreground)]">
             Calm, consistent growth.
           </p>
         </div>
       </aside>
 
-      {/* Main Content Area (bottom padding clears mobile bottom nav) */}
-      <div className="flex-1 flex flex-col min-w-0 pb-16 md:pb-0">
+      {/* Main Content Area (offset for fixed sidebar on desktop, bottom bar on mobile) */}
+      <div className="min-h-dvh flex flex-col min-w-0 md:pl-[240px] pb-16 md:pb-0">
         <ReminderChecker />
         {children}
       </div>
