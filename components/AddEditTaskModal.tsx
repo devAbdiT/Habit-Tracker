@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react"
 import { Category, Recurrence } from "@/lib/types"
+import { formatDateKey } from "@/lib/date"
 import { X, Calendar, Clock, Tag, RefreshCw, Sparkles } from "lucide-react"
 import { toast } from "sonner"
 
@@ -10,10 +11,21 @@ export interface TaskFormData {
   title: string
   category: Category | ""
   recurrence: Recurrence
+  repeatDays?: number[]
   scheduledTime: string
   startDate: string
   emailReminderEnabled: boolean
 }
+
+const WEEKDAY_OPTIONS = [
+  { value: 0, label: "Sun" },
+  { value: 1, label: "Mon" },
+  { value: 2, label: "Tue" },
+  { value: 3, label: "Wed" },
+  { value: 4, label: "Thu" },
+  { value: 5, label: "Fri" },
+  { value: 6, label: "Sat" },
+]
 
 interface AddEditTaskModalProps {
   isOpen: boolean
@@ -32,8 +44,9 @@ export function AddEditTaskModal({
     title: "",
     category: Category.PERSONAL,
     recurrence: Recurrence.DAILY,
+    repeatDays: [],
     scheduledTime: "08:00 AM",
-    startDate: new Date().toISOString().split("T")[0],
+    startDate: formatDateKey(new Date()),
     emailReminderEnabled: true,
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -70,16 +83,31 @@ export function AddEditTaskModal({
     }
   }
 
+  const toggleWeekday = (dayValue: number) => {
+    setFormData((prev) => {
+      const current = prev.repeatDays ?? []
+      const exists = current.includes(dayValue)
+      const next = exists
+        ? current.filter((d) => d !== dayValue)
+        : [...current, dayValue].sort((a, b) => a - b)
+      return { ...prev, repeatDays: next }
+    })
+  }
+
   useEffect(() => {
     if (initialData) {
-      setFormData(initialData)
+      setFormData({
+        ...initialData,
+        repeatDays: initialData.repeatDays ?? [],
+      })
     } else {
       setFormData({
         title: "",
         category: Category.PERSONAL,
         recurrence: Recurrence.DAILY,
+        repeatDays: [],
         scheduledTime: "08:00 AM",
-        startDate: new Date().toISOString().split("T")[0],
+        startDate: formatDateKey(new Date()),
         emailReminderEnabled: true,
       })
     }
@@ -203,6 +231,39 @@ export function AddEditTaskModal({
               </select>
             </div>
           </div>
+
+          {/* Optional Weekday Picker */}
+          {(formData.recurrence === Recurrence.DAILY ||
+            formData.recurrence === Recurrence.WEEKLY) && (
+            <div>
+              <label className="block text-xs font-medium text-[var(--muted-foreground)] mb-1.5">
+                Repeat on specific days{" "}
+                <span className="font-normal opacity-75">(optional)</span>
+              </label>
+              <div className="grid grid-cols-7 gap-1.5">
+                {WEEKDAY_OPTIONS.map((day) => {
+                  const selected = (formData.repeatDays ?? []).includes(day.value)
+                  return (
+                    <button
+                      key={day.value}
+                      type="button"
+                      onClick={() => toggleWeekday(day.value)}
+                      className={`py-1.5 text-[11px] font-medium rounded-md border transition-colors cursor-pointer ${
+                        selected
+                          ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]"
+                          : "bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--muted)]"
+                      }`}
+                    >
+                      {day.label}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="text-[11px] text-[var(--muted-foreground)] mt-1">
+                Leave unselected to repeat every day (Daily) or on the start date&apos;s weekday (Weekly).
+              </p>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>

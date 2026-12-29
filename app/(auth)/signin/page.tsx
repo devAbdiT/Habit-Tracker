@@ -27,7 +27,7 @@ export default function SignInPage() {
       if (res?.error) {
         setError("Invalid email or password")
       } else {
-        router.push("/")
+        router.push("/dashboard")
         router.refresh()
       }
     } catch (err) {
@@ -68,9 +68,17 @@ export default function SignInPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-[var(--foreground)] mb-1">
-              Password
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-sm font-medium text-[var(--foreground)]">
+                Password
+              </label>
+              <Link
+                href="/forgot-password"
+                className="text-xs text-[var(--primary)] hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <input
               type="password"
               required
@@ -100,7 +108,7 @@ export default function SignInPage() {
 
         <button
           type="button"
-          onClick={() => signIn("google", { callbackUrl: "/" })}
+          onClick={() => signIn("google", { callbackUrl: "/dashboard" })}
           className="w-full flex items-center justify-center gap-2 bg-transparent border border-[var(--border)] text-[var(--foreground)] py-2.5 rounded-lg font-medium hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
         >
           <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">

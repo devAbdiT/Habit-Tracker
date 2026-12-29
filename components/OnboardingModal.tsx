@@ -4,6 +4,7 @@ import React, { useState } from "react"
 import { X, Sparkles, ArrowRight, Check } from "lucide-react"
 import { TaskFormData } from "@/components/AddEditTaskModal"
 import { Category, Recurrence } from "@/lib/types"
+import { formatDateKey } from "@/lib/date"
 
 interface OnboardingModalProps {
   onComplete: (data: TaskFormData) => Promise<void>
@@ -18,7 +19,7 @@ export function OnboardingModal({ onComplete, onDismiss }: OnboardingModalProps)
     category: Category.PERSONAL,
     recurrence: Recurrence.DAILY,
     scheduledTime: "08:00 AM",
-    startDate: new Date().toISOString().split("T")[0],
+    startDate: formatDateKey(new Date()),
     emailReminderEnabled: true,
   })
 

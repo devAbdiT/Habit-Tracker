@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { Status, Recurrence } from "@/lib/types"
 import { auth } from "@/auth"
 import { calculateStreaks } from "@/lib/streaks"
+import { formatDateKey, formatDateKeyInTimeZone, parseDateKey } from "@/lib/date"
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,6 +12,12 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     const userId = session.user.id
+
+    const userRecord = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { timezone: true },
+    })
+    const userTimeZone = userRecord?.timezone || "UTC"
 
     const { searchParams } = new URL(request.url)
     const taskId = searchParams.get("taskId")
@@ -30,7 +37,7 @@ export async function GET(request: NextRequest) {
                   gte: (() => {
                     const d = new Date()
                     d.setDate(d.getDate() - 26 * 7)
-                    return d.toISOString().slice(0, 10)
+                    return formatDateKey(d)
                   })(),
                 },
               },
@@ -45,7 +52,7 @@ export async function GET(request: NextRequest) {
 
       const occurrences = task.occurrences
       const heatmapData = occurrences.map(o => ({ date: o.date, status: o.status }))
-      const { currentStreak, bestStreak } = calculateStreaks(occurrences, task as any)
+      const { currentStreak, bestStreak } = calculateStreaks(occurrences, task, userTimeZone)
 
       const doneCount   = occurrences.filter(o => o.status === Status.DONE).length
       const missedCount = occurrences.filter(o => o.status === Status.MISSED).length
@@ -103,7 +110,8 @@ export async function GET(request: NextRequest) {
 
       const { currentStreak, bestStreak } = calculateStreaks(
         occurrences,
-        task as any // passed task object with startDate, endDate, recurrence
+        task,
+        userTimeZone
       )
 
       return {
@@ -120,8 +128,52 @@ export async function GET(request: NextRequest) {
       }
     })
 
-    // Overall Consistency Score
-    const overallScore = totalEvaluated > 0 ? Math.round((totalDone / totalEvaluated) * 100) : 82
+    // Overall Consistency Score (null when there are no evaluated occurrences yet)
+    const overallScore = totalEvaluated > 0 ? Math.round((totalDone / totalEvaluated) * 100) : null
+
+    // Real week-over-week score change using the user's local timezone
+    const todayKey = formatDateKeyInTimeZone(new Date(), userTimeZone)
+    const todayDate = parseDateKey(todayKey)
+    const thisWeekStart = new Date(todayDate)
+    thisWeekStart.setDate(todayDate.getDate() - 6)
+    const lastWeekStart = new Date(todayDate)
+    lastWeekStart.setDate(todayDate.getDate() - 13)
+    const lastWeekEnd = new Date(todayDate)
+    lastWeekEnd.setDate(todayDate.getDate() - 7)
+
+    const thisWeekStartKey = formatDateKey(thisWeekStart)
+    const lastWeekStartKey = formatDateKey(lastWeekStart)
+    const lastWeekEndKey = formatDateKey(lastWeekEnd)
+
+    let thisWeekDone = 0
+    let thisWeekTotal = 0
+    let lastWeekDone = 0
+    let lastWeekTotal = 0
+
+    tasks.forEach((task) => {
+      task.occurrences.forEach((o) => {
+        const isEvaluated = o.status === Status.DONE || o.status === Status.MISSED
+        if (!isEvaluated) return
+
+        if (o.date >= thisWeekStartKey && o.date <= todayKey) {
+          thisWeekTotal++
+          if (o.status === Status.DONE) thisWeekDone++
+        } else if (o.date >= lastWeekStartKey && o.date <= lastWeekEndKey) {
+          lastWeekTotal++
+          if (o.status === Status.DONE) lastWeekDone++
+        }
+      })
+    })
+
+    let scoreChange = "No data yet"
+    if (thisWeekTotal > 0 && lastWeekTotal > 0) {
+      const thisWeekRate = Math.round((thisWeekDone / thisWeekTotal) * 100)
+      const lastWeekRate = Math.round((lastWeekDone / lastWeekTotal) * 100)
+      const diff = thisWeekRate - lastWeekRate
+      if (diff > 0) scoreChange = `+${diff}% this week`
+      else if (diff < 0) scoreChange = `${diff}% this week`
+      else scoreChange = "No change this week"
+    }
 
     // Category Distribution
     const categoryCounts: Record<string, number> = {}
@@ -163,7 +215,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       consistencyScore: overallScore,
-      scoreChange: "+5% this week",
+      scoreChange,
       perTaskStats,
       timeSeries,
       categoryDistribution,

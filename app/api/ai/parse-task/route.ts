@@ -51,7 +51,7 @@ Schema:
   "title": "A short, concise title for the habit (string)",
   "recurrence": "Must be one of: 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'",
   "scheduledTime": "Time of day formatted exactly like '04:00 PM' or '08:30 AM', or empty string if not specified",
-  "category": "Must be one of: 'PERSONAL', 'WORK', 'HEALTH', 'FINANCE'"
+  "category": "Must be one of: 'HEALTH', 'WORK', 'LEARNING', 'PERSONAL'"
 }
 
 User input:
@@ -69,12 +69,24 @@ User input:
     const responseText = result.response.text();
     const parsed = JSON.parse(responseText);
 
-    // Validate the parsed structure loosely
+    // Validate the parsed structure against our Prisma enums
     if (!parsed.title || !parsed.recurrence) {
       throw new Error("Invalid schema returned by AI");
     }
 
-    return NextResponse.json(parsed);
+    const validCategories = Object.values(Category) as string[];
+    const validRecurrences = Object.values(Recurrence) as string[];
+
+    return NextResponse.json({
+      title: String(parsed.title).trim(),
+      recurrence: validRecurrences.includes(parsed.recurrence)
+        ? parsed.recurrence
+        : Recurrence.DAILY,
+      scheduledTime: typeof parsed.scheduledTime === "string" ? parsed.scheduledTime : "",
+      category: validCategories.includes(parsed.category)
+        ? parsed.category
+        : Category.PERSONAL,
+    });
   } catch (error) {
     console.error("AI Parse Error:", error);
     return NextResponse.json({ error: "Couldn't parse that — try the form below" }, { status: 500 });

@@ -1,29 +1,25 @@
 import { prisma } from "@/lib/prisma"
 import { Task } from "@prisma/client"
 import { Recurrence, Status } from "@/lib/types"
+import { formatDateKey, parseDateKey } from "@/lib/date"
+
+// Re-export date helpers so existing server imports keep working
+export { formatDateKey, parseDateKey }
 
 /**
- * Format a Date object to YYYY-MM-DD string
+ * Minimal task fields needed to evaluate whether a habit is scheduled on a given date.
  */
-export function formatDateKey(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, "0")
-  const day = String(date.getDate()).padStart(2, "0")
-  return `${year}-${month}-${day}`
+export interface SchedulableTask {
+  startDate: Date
+  endDate: Date | null
+  recurrence: Recurrence
+  repeatDays?: number[] | null
 }
 
 /**
- * Parse YYYY-MM-DD string to a Date object at midnight local time
+ * Check if a date matches the recurrence rule (and optional chosen weekdays) of a task.
  */
-export function parseDateKey(dateStr: string): Date {
-  const [year, month, day] = dateStr.split("-").map(Number)
-  return new Date(year, month - 1, day)
-}
-
-/**
- * Check if a date matches the recurrence rule of a task
- */
-export function isTaskScheduledOnDate(task: Task, date: Date): boolean {
+export function isTaskScheduledOnDate(task: SchedulableTask, date: Date): boolean {
   const taskStartDate = new Date(task.startDate)
   // Normalize both dates to midnight YYYY-MM-DD for clean comparison
   const dateKey = formatDateKey(date)
@@ -38,6 +34,11 @@ export function isTaskScheduledOnDate(task: Task, date: Date): boolean {
     if (dateKey > taskEndKey) {
       return false
     }
+  }
+
+  // If the user picked specific weekdays (0 = Sun ... 6 = Sat), follow those directly
+  if (task.repeatDays && task.repeatDays.length > 0) {
+    return task.repeatDays.includes(date.getDay())
   }
 
   switch (task.recurrence) {

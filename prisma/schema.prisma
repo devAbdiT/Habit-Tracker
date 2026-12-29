@@ -28,6 +28,12 @@ enum Status {
   SKIPPED
 }
 
+enum GoalPeriod {
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
 model Task {
   id            String       @id @default(uuid())
   userId        String
@@ -35,6 +41,7 @@ model Task {
   title         String
   category      Category?
   recurrence    Recurrence   @default(DAILY)
+  repeatDays    Int[]        @default([]) // 0=Sun..6=Sat; empty means standard recurrence rule
   scheduledTime String?      // e.g. "07:00 AM"
   startDate     DateTime     @default(now())
   endDate              DateTime?
@@ -43,8 +50,26 @@ model Task {
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt
   occurrences   Occurrence[]
+  goals         Goal[]
 
   @@map("tasks")
+}
+
+model Goal {
+  id          String     @id @default(uuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taskId      String
+  task        Task       @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  title       String
+  period      GoalPeriod
+  targetCount Int        // e.g. 5/week, 20/month, 200/year
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([userId])
+  @@index([taskId])
+  @@map("goals")
 }
 
 model Occurrence {
@@ -73,11 +98,13 @@ model User {
   image                    String?
   emailRemindersEnabled    Boolean   @default(true)
   pushNotificationsEnabled Boolean   @default(true)
+  timezone                 String    @default("UTC") // IANA timezone, e.g. "Asia/Riyadh"
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
   accounts       Account[]
   sessions       Session[]
   tasks          Task[]
+  goals          Goal[]
 }
 
 model Account {

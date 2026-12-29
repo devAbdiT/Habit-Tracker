@@ -6,26 +6,34 @@ import { Sparkles, RefreshCw } from "lucide-react"
 export function WeeklySummaryCard() {
   const [summary, setSummary] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const fetchSummary = async (force = false) => {
     setLoading(true)
-    setError(false)
+    setErrorMessage(null)
     try {
       const res = await fetch(`/api/ai/weekly-summary${force ? "?force=true" : ""}`)
+      const data = await res.json().catch(() => ({}))
+
       if (!res.ok) {
-        const errText = await res.text()
-        throw new Error(`Failed to fetch summary: ${res.status} ${errText}`)
+        // Use warn instead of error so temporary 503s don't trigger a noisy dev overlay
+        console.warn("Weekly summary unavailable:", res.status, data.error || "")
+        setErrorMessage(
+          res.status === 503
+            ? data.error || "AI insights are temporarily busy. Please try again shortly."
+            : "Couldn't generate weekly insights right now."
+        )
+        return
       }
-      const data = await res.json()
+
       if (data.summary) {
         setSummary(data.summary)
       } else {
-        throw new Error("No summary returned")
+        setErrorMessage("Couldn't generate weekly insights right now.")
       }
     } catch (e) {
-      console.error(e)
-      setError(true)
+      console.warn("Weekly summary network error:", e)
+      setErrorMessage("Couldn't generate weekly insights right now.")
     } finally {
       setLoading(false)
     }
@@ -35,12 +43,12 @@ export function WeeklySummaryCard() {
     fetchSummary()
   }, [])
 
-  if (error && !summary) {
+  if (errorMessage && !summary) {
     return (
       <div className="bg-[var(--primary)]/5 dark:bg-[var(--primary)]/10 border border-[var(--primary)]/20 p-4 rounded-xl flex items-center justify-between m-4 text-xs text-[var(--muted-foreground)]">
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-[var(--primary)]" />
-          <span>Couldn't generate weekly insights right now.</span>
+          <span>{errorMessage}</span>
         </div>
         <button
           onClick={() => fetchSummary(true)}
