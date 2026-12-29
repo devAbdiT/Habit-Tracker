@@ -3,7 +3,6 @@
 import React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { signOut } from "next-auth/react"
 import {
   LayoutDashboard,
   Grid3X3,
@@ -11,7 +10,6 @@ import {
   Target,
   BarChart3,
   Settings,
-  LogOut,
   Sparkles,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -23,7 +21,7 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>
 }
 
-const NAV_ITEMS: NavItem[] = [
+const DESKTOP_NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/tracker", label: "Tracker", icon: Grid3X3 },
   { href: "/habits", label: "Habits", icon: ListChecks },
@@ -32,13 +30,17 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/settings", label: "Settings", icon: Settings },
 ]
 
+// Mobile bottom nav keeps the 5 primary screens; Settings & Sign out live in AccountMenu
+const MOBILE_NAV_ITEMS = DESKTOP_NAV_ITEMS.slice(0, 5)
+
 interface AppShellProps {
   children: React.ReactNode
 }
 
 /**
- * Shared layout shell for authenticated pages (/dashboard, /settings).
- * Renders a compact left sidebar on desktop and a fixed bottom nav bar on mobile.
+ * Shared layout shell for authenticated pages.
+ * - One 240px sidebar on desktop (logo + primary navigation, no duplicate sign-out).
+ * - Fixed 64px bottom navigation bar on mobile.
  */
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname()
@@ -46,56 +48,50 @@ export function AppShell({ children }: AppShellProps) {
   return (
     <div className="min-h-screen flex bg-[var(--background)] text-[var(--foreground)]">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-[220px] shrink-0 border-r border-[var(--border)] bg-[var(--card)] sticky top-0 h-screen">
-        {/* Brand */}
+      <aside className="hidden md:flex flex-col w-[240px] shrink-0 border-r border-[var(--border)] bg-[var(--card)] sticky top-0 h-screen">
+        {/* Single Brand Logo */}
         <Link
-          href="/"
-          className="flex items-center gap-2.5 px-5 py-4 border-b border-[var(--border)] hover:opacity-90 transition-opacity"
+          href="/dashboard"
+          className="h-16 flex items-center gap-3 px-6 border-b border-[var(--border)] hover:opacity-90 transition-opacity"
         >
-          <div className="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shadow-xs shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
-          <span className="font-bold text-base tracking-tight text-[var(--foreground)]">
+          <span className="font-semibold text-base tracking-tight text-[var(--foreground)]">
             Serene Habit
           </span>
         </Link>
 
         {/* Primary Links */}
-        <nav aria-label="Main navigation" className="flex-1 px-3 py-4 space-y-1">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        <nav aria-label="Main navigation" className="flex-1 px-3 py-5 space-y-1">
+          {DESKTOP_NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const isActive = pathname === href || pathname.startsWith(`${href}/`)
             return (
               <Link
                 key={href}
                 href={href}
                 className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
+                  "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors",
                   isActive
                     ? "bg-[var(--accent)] text-[var(--primary)] font-semibold"
                     : "text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--muted)]"
                 )}
               >
-                <Icon className="w-4 h-4 shrink-0" />
+                <Icon className="w-[18px] h-[18px] shrink-0" />
                 <span>{label}</span>
               </Link>
             )
           })}
         </nav>
 
-        {/* Sign Out */}
-        <div className="p-3 border-t border-[var(--border)]">
-          <button
-            type="button"
-            onClick={() => signOut({ callbackUrl: "/" })}
-            className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--muted)] transition-colors cursor-pointer"
-          >
-            <LogOut className="w-4 h-4 shrink-0" />
-            <span>Sign out</span>
-          </button>
+        <div className="px-6 py-4 border-t border-[var(--border)]">
+          <p className="text-xs text-[var(--muted-foreground)]">
+            Calm, consistent growth.
+          </p>
         </div>
       </aside>
 
-      {/* Main Content Area (extra bottom padding on mobile so bottom nav doesn't overlap) */}
+      {/* Main Content Area (bottom padding clears mobile bottom nav) */}
       <div className="flex-1 flex flex-col min-w-0 pb-16 md:pb-0">
         <ReminderChecker />
         {children}
@@ -106,14 +102,14 @@ export function AppShell({ children }: AppShellProps) {
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-sm flex items-center justify-around px-1"
       >
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        {MOBILE_NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const isActive = pathname === href || pathname.startsWith(`${href}/`)
           return (
             <Link
               key={href}
               href={href}
               className={cn(
-                "flex flex-col items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[10px] font-medium transition-colors flex-1 min-w-0",
+                "flex flex-col items-center justify-center gap-1 px-2 py-1.5 rounded-xl text-xs font-medium transition-colors flex-1 min-w-0",
                 isActive
                   ? "text-[var(--primary)] font-semibold"
                   : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"

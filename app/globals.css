@@ -5,6 +5,7 @@
 
 /* Map CSS variables so shadcn/ui and Tailwind utilities use our spec palette */
 @theme inline {
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -28,6 +29,7 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
 }
 
 @layer base {
@@ -49,7 +51,7 @@
     --secondary-foreground: #2C352E;
 
     --muted: #F4F4F2;
-    --muted-foreground: #6C7278;
+    --muted-foreground: #5E646A;
 
     --accent: #E8EFEA;
     --accent-foreground: #2C352E;
@@ -57,11 +59,12 @@
     --destructive: #E5484D;
     --destructive-foreground: #FFFFFF;
 
-    --border: #E5E7EB;
-    --input: #E5E7EB;
+    --border: #E6E7E3;
+    --input: #E6E7E3;
     --ring: #4A7C59;
 
-    --radius: 0.625rem;
+    --radius: 0.75rem;
+    --shadow-soft: 0 1px 2px rgba(26, 29, 32, 0.04);
 
     /* Status Colors (Reserved strictly for status indicators) */
     --status-done: #22A559;
@@ -69,7 +72,7 @@
     --status-pending: #9CA3AF;
     --status-skipped: #F5A623;
 
-    /* Threshold Colors */
+    /* Completion % Threshold Colors */
     --threshold-high: #22A559;
     --threshold-mid: #F5A623;
     --threshold-low: #E5484D;
@@ -101,15 +104,17 @@
     --muted: #27272A;
     --muted-foreground: #A1A1AA;
 
-    --accent: #2E3A32;
+    --accent: #2B362E;
     --accent-foreground: #E2E8E4;
 
     --destructive: #E5484D;
     --destructive-foreground: #FFFFFF;
 
-    --border: #3F3F46;
-    --input: #3F3F46;
+    --border: #333338;
+    --input: #333338;
     --ring: #6FA37D;
+
+    --shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.25);
 
     /* Status Colors */
     --status-done: #22A559;
@@ -117,7 +122,7 @@
     --status-pending: #9CA3AF;
     --status-skipped: #F5A623;
 
-    /* Threshold Colors */
+    /* Completion % Threshold Colors */
     --threshold-high: #22A559;
     --threshold-mid: #F5A623;
     --threshold-low: #E5484D;
@@ -134,10 +139,14 @@
   * {
     border-color: var(--border);
   }
+
   body {
     background-color: var(--background);
     color: var(--foreground);
-    font-feature-settings: "rlh" 1, "cv02" 1, "cv03" 1, "cv04" 1;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+    font-family: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.875rem; /* 14px minimum body text */
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 }
