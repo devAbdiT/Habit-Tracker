@@ -86,9 +86,9 @@ npm run build      # Prisma generate + Next.js production build
    - `RESEND_API_KEY`
    - `CRON_SECRET` (generate a strong random secret — Vercel automatically sends it as `Authorization: Bearer <CRON_SECRET>` to cron endpoints)
 4. **Configure Cron Jobs**:
-   This repository includes [vercel.json](./vercel.json):
-   - `/api/cron/auto-fail` — runs hourly (`0 * * * *`) to mark overdue `PENDING` habits strictly before each user's local today as `MISSED`.
-   - `/api/cron/check-reminders` — runs every 15 minutes (`*/15 * * * *`) to send due email reminders in each user's local timezone.
+   This repository includes [vercel.json](./vercel.json) configured with **daily** schedules compatible with the Vercel Hobby plan:
+   - `/api/cron/auto-fail` — runs daily (`0 0 * * *` UTC) to mark overdue `PENDING` habits strictly before each user's local today as `MISSED`.
+   - `/api/cron/check-reminders` — runs daily (`0 6 * * *` UTC) to send due email reminders in each user's local timezone.
 
-   > **Note on Vercel Hobby plan:** Hobby accounts only allow cron jobs to run once per day. On Hobby, change both schedules in `vercel.json` to a daily expression (e.g. `0 0 * * *`) or trigger the endpoints from an external scheduler sending `Authorization: Bearer <CRON_SECRET>`.
+   > **Want more frequent reminders?** On Vercel Pro, change the schedules to `0 * * * *` (hourly) and `*/15 * * * *` (every 15 min). On Hobby, you can trigger those endpoints on any schedule from an external cron service (e.g. cron-job.org or GitHub Actions) sending `Authorization: Bearer <CRON_SECRET>`.
 5. **Deploy** and verify `/api/cron/auto-fail` returns `401 Unauthorized` without the bearer token.
