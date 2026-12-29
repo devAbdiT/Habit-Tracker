@@ -1,455 +1,399 @@
 "use client"
 
 import React, { useState, useEffect, useCallback } from "react"
+import Link from "next/link"
 import { toast } from "sonner"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
-import Link from "next/link"
+import {
+  CheckCircle2,
+  XCircle,
+  MinusCircle,
+  Circle,
+  Flame,
+  Plus,
+  ArrowRight,
+  AlertTriangle,
+  RefreshCw,
+} from "lucide-react"
 import { AppShell } from "@/components/AppShell"
-import { DashboardSidebar } from "@/components/DashboardSidebar"
-import { OverallStatsPanel } from "@/components/OverallStatsPanel"
-import { TopHabitsPanel } from "@/components/TopHabitsPanel"
-import { HabitMatrixTable, TaskWithOccurrences, ColumnDay } from "@/components/HabitMatrixTable"
-import { MonthlyCompletionChart } from "@/components/MonthlyCompletionChart"
-import { AddEditTaskModal, TaskFormData } from "@/components/AddEditTaskModal"
-import { TaskDetailModal } from "@/components/TaskDetailModal"
-import { DashboardSkeleton } from "@/components/DashboardSkeleton"
-import { OnboardingModal } from "@/components/OnboardingModal"
 import { HeaderNav } from "@/components/HeaderNav"
-import { Status, Category, Recurrence } from "@/lib/types"
-import { formatDateKey } from "@/lib/date"
-import { ConsistencyHeatmap } from "@/components/ConsistencyHeatmap"
 import { WeeklySummaryCard } from "@/components/WeeklySummaryCard"
-import { AlertTriangle, RefreshCw, Plus } from "lucide-react"
+import { OverallStatsPanel } from "@/components/OverallStatsPanel"
+import { DashboardSkeleton } from "@/components/DashboardSkeleton"
+import { AddEditTaskModal, TaskFormData } from "@/components/AddEditTaskModal"
+import { OnboardingModal } from "@/components/OnboardingModal"
+import { EmptyState } from "@/components/EmptyState"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { TaskWithOccurrences } from "@/components/HabitMatrixTable"
+import { Status, Category } from "@/lib/types"
+import { formatDateKey } from "@/lib/date"
+import { calculateStreaks } from "@/lib/streaks"
+
+const CATEGORY_COLOR: Record<Category, string> = {
+  HEALTH: "var(--cat-health)",
+  WORK: "var(--cat-work)",
+  LEARNING: "var(--cat-learning)",
+  PERSONAL: "var(--cat-personal)",
+}
+
+function StatusIcon({ status }: { status: Status }) {
+  // Status colors are reserved strictly for status indicators
+  switch (status) {
+    case Status.DONE:
+      return <CheckCircle2 className="w-5 h-5 text-[var(--status-done)] fill-[var(--status-done)]/10" />
+    case Status.MISSED:
+      return <XCircle className="w-5 h-5 text-[var(--status-missed)] fill-[var(--status-missed)]/10" />
+    case Status.SKIPPED:
+      return <MinusCircle className="w-5 h-5 text-[var(--status-skipped)] fill-[var(--status-skipped)]/10" />
+    case Status.PENDING:
+    default:
+      return <Circle className="w-5 h-5 text-[var(--status-pending)] stroke-[1.75]" />
+  }
+}
 
 export default function DashboardPage() {
-  const { status } = useSession()
+  const { data: session, status } = useSession()
   const router = useRouter()
 
-  const today = new Date()
-  const [selectedYear, setSelectedYear] = useState(today.getFullYear())
-  const [selectedMonth, setSelectedMonth] = useState(today.getMonth())
+  const todayKey = formatDateKey(new Date())
+  const todayLabel = new Date().toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  })
 
   const [tasks, setTasks] = useState<TaskWithOccurrences[]>([])
-  const [columns, setColumns] = useState<ColumnDay[]>([])
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false)
-  const [editingTask, setEditingTask] = useState<TaskFormData | null>(null)
-  const [selectedTaskForDetail, setSelectedTaskForDetail] = useState<TaskWithOccurrences | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [fetchError, setFetchError] = useState<string | null>(null)
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [showOnboarding, setShowOnboarding] = useState(false)
 
-  const daysInSelectedMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate()
-
-  // Redirect unauthenticated users to sign-in (belt-and-suspenders alongside proxy.ts)
   useEffect(() => {
     if (status === "unauthenticated") {
       router.replace("/signin?callbackUrl=/dashboard")
     }
   }, [status, router])
 
-  // Compute all days in the selected month as columns
-  const computeMonthColumns = useCallback(
-    (year: number, month: number): ColumnDay[] => {
-      const todayKey = formatDateKey(new Date())
-      const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-      const daysInMonth = new Date(year, month + 1, 0).getDate()
-      const cols: ColumnDay[] = []
+  // Fetch the last 60 days so streaks and today's occurrence are both accurate
+  const fetchDashboardTasks = useCallback(async () => {
+    const start = new Date()
+    start.setDate(start.getDate() - 60)
+    const startKey = formatDateKey(start)
 
-      for (let d = 1; d <= daysInMonth; d++) {
-        const date = new Date(year, month, d)
-        const key = formatDateKey(date)
-        cols.push({
-          key,
-          dayLabel: dayNames[date.getDay()],
-          dateLabel: `${d}`,
-          isToday: key === todayKey,
-        })
-      }
-      return cols
-    },
-    []
-  )
-
-  const fetchTasksForColumns = useCallback(async (cols: ColumnDay[]) => {
-    if (!cols || cols.length === 0) return
     try {
-      const start = cols[0].key
-      const end = cols[cols.length - 1].key
-      const res = await fetch(`/api/tasks?start=${start}&end=${end}`)
+      const res = await fetch(`/api/tasks?start=${startKey}&end=${todayKey}`)
       if (res.status === 401) {
         router.replace("/signin?callbackUrl=/dashboard")
         return
       }
-      if (res.ok) {
-        const data = await res.json()
-        setTasks(data)
-        setFetchError(null)
-      } else {
-        throw new Error("Failed to load tasks")
-      }
-    } catch (err) {
-      console.error("Error fetching tasks:", err)
-      setFetchError("Could not load your habits. Check your connection and try again.")
-    }
-  }, [router])
+      if (!res.ok) throw new Error("Failed to load habits")
+      const data = await res.json()
+      setTasks(data)
+      setFetchError(null)
 
-  // Load when selected year/month changes (only after authenticated)
-  useEffect(() => {
-    if (status !== "authenticated") return
-    const newCols = computeMonthColumns(selectedYear, selectedMonth)
-    setColumns(newCols)
-    const load = async () => {
-      setIsLoading(true)
-      await fetchTasksForColumns(newCols)
+      if (data.length === 0 && !localStorage.getItem("onboarding_complete")) {
+        setShowOnboarding(true)
+      }
+    } catch {
+      setFetchError("Could not load today's habits. Please try again.")
+    } finally {
       setIsLoading(false)
     }
-    load()
-  }, [status, selectedYear, selectedMonth, computeMonthColumns, fetchTasksForColumns])
+  }, [todayKey, router])
 
   useEffect(() => {
-    if (status === "authenticated" && !isLoading && tasks.length === 0) {
-      const done = localStorage.getItem("onboarding_complete")
-      if (!done) setShowOnboarding(true)
+    if (status === "authenticated") {
+      fetchDashboardTasks()
     }
-  }, [status, isLoading, tasks.length])
+  }, [status, fetchDashboardTasks])
 
-  const handleToggleStatus = async (
+  const handleToggleToday = async (
+    taskId: string,
     occurrenceId: string,
-    currentStatus: Status,
-    taskId: string
+    currentStatus: Status
   ) => {
-    const statusCycle: Record<Status, Status> = {
+    const cycle: Record<Status, Status> = {
       [Status.PENDING]: Status.DONE,
       [Status.DONE]: Status.MISSED,
       [Status.MISSED]: Status.SKIPPED,
       [Status.SKIPPED]: Status.PENDING,
     }
-    const nextStatus = statusCycle[currentStatus] || Status.DONE
+    const nextStatus = cycle[currentStatus] || Status.DONE
 
-    setTasks((prevTasks) =>
-      prevTasks.map((t) => {
-        if (t.id !== taskId) return t
-        return {
-          ...t,
-          occurrences: t.occurrences.map((o) =>
-            o.id === occurrenceId ? { ...o, status: nextStatus } : o
-          ),
-        }
-      })
+    // Optimistic UI update
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId
+          ? {
+              ...t,
+              occurrences: t.occurrences.map((o) =>
+                o.id === occurrenceId ? { ...o, status: nextStatus } : o
+              ),
+            }
+          : t
+      )
     )
 
     if (nextStatus === Status.DONE) {
-      toast.success("Marked as done!", { duration: 2000 })
+      toast.success("Marked as done!", { duration: 1800 })
     }
 
     try {
-      await fetch(`/api/occurrences/${occurrenceId}`, {
+      const res = await fetch(`/api/occurrences/${occurrenceId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
       })
-    } catch (err) {
-      console.error("Error updating occurrence:", err)
+      if (!res.ok) throw new Error("Update failed")
+    } catch {
       toast.error("Failed to save. Please try again.")
-      fetchTasksForColumns(columns)
+      fetchDashboardTasks()
     }
   }
 
-  const handleSaveTask = async (data: TaskFormData) => {
-    if (editingTask && editingTask.id) {
-      const res = await fetch(`/api/tasks/${editingTask.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      })
-      if (res.ok) {
-        toast.success("Habit updated!")
-        fetchTasksForColumns(columns)
-      } else {
-        const errData = await res.json().catch(() => ({}))
-        toast.error(`Error updating habit: ${errData.error || "Please check your DATABASE_URL."}`)
-      }
-    } else {
-      const tempId = `temp-${Date.now()}`
-      const tempOccurrences = columns.map((col) => ({
-        id: `occ-${tempId}-${col.key}`,
-        taskId: tempId,
-        date: col.key,
-        status: Status.PENDING,
-        completedAt: null,
-        notes: null,
-        lastReminderSentAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }))
-
-      const optimisticTask: TaskWithOccurrences = {
-        id: tempId,
-        userId: "pending",
-        title: data.title,
-        category: (data.category as Category) || Category.PERSONAL,
-        recurrence: data.recurrence || Recurrence.DAILY,
-        scheduledTime: data.scheduledTime || "08:00 AM",
-        startDate: new Date(data.startDate),
-        endDate: null,
-        emailReminderEnabled: data.emailReminderEnabled ?? true,
-        archived: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        occurrences: tempOccurrences,
-      }
-
-      setTasks((prev) => [...prev, optimisticTask])
-
-      const res = await fetch("/api/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      })
-
-      if (res.ok) {
-        toast.success(`Habit "${data.title}" created!`)
-        localStorage.setItem("onboarding_complete", "1")
-        setShowOnboarding(false)
-        fetchTasksForColumns(columns)
-      } else {
-        const errData = await res.json().catch(() => ({}))
-        toast.error(
-          `Database error: ${errData.error || "Could not reach the database. Please verify your DATABASE_URL in .env."}`
-        )
-        fetchTasksForColumns(columns)
-      }
-    }
-    setEditingTask(null)
-  }
-
-  const handleDeleteTask = async (taskId: string) => {
-    if (!confirm("Are you sure you want to delete this habit?")) return
-    const prevTasks = tasks
-    setTasks((prev) => prev.filter((t) => t.id !== taskId))
-    try {
-      const res = await fetch(`/api/tasks/${taskId}`, { method: "DELETE" })
-      if (res.ok) {
-        toast.success("Habit deleted.")
-      } else {
-        throw new Error("Delete failed")
-      }
-    } catch (err) {
-      console.error("Error deleting task:", err)
-      toast.error("Failed to delete. Please try again.")
-      setTasks(prevTasks)
-    }
-  }
-
-  const openAddModal = () => {
-    setEditingTask(null)
-    setIsAddModalOpen(true)
-  }
-
-  // Overall stats
-  const totalCompleted = tasks.reduce(
-    (sum, t) => sum + t.occurrences.filter((o) => o.status === Status.DONE).length,
-    0
-  )
-  const totalGoal = tasks.length * daysInSelectedMonth
-
-  // Daily progress series
-  const dailyTimeSeries = columns.map((col) => {
-    let done = 0
-    let missed = 0
-    tasks.forEach((t) => {
-      t.occurrences.forEach((o) => {
-        if (o.date === col.key) {
-          if (o.status === Status.DONE) done++
-          else if (o.status === Status.MISSED) missed++
-        }
-      })
+  const handleCreateTask = async (data: TaskFormData) => {
+    const res = await fetch("/api/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
     })
-    return { period: col.dateLabel, done, missed }
-  })
 
-  // Weekly progress series (Mon-Sun)
-  const weeklyTimeSeries = (() => {
-    const weeks: { period: string; done: number; missed: number }[] = []
-    let wNum = 1
-    let bucketStart = 0
-
-    for (let i = 0; i < columns.length; i++) {
-      const isLast = i === columns.length - 1
-      const nextIsMon = i + 1 < columns.length && columns[i + 1].dayLabel === "Mon"
-
-      if (nextIsMon || isLast) {
-        const bucket = columns.slice(bucketStart, i + 1)
-        const done = tasks.reduce((s, t) => {
-          return s + t.occurrences.filter((o) => bucket.some((c) => c.key === o.date) && o.status === Status.DONE).length
-        }, 0)
-        const missed = tasks.reduce((s, t) => {
-          return s + t.occurrences.filter((o) => bucket.some((c) => c.key === o.date) && o.status === Status.MISSED).length
-        }, 0)
-        weeks.push({ period: `W${wNum++}`, done, missed })
-        bucketStart = i + 1
-      }
+    if (res.ok) {
+      toast.success(`Habit "${data.title}" created!`)
+      localStorage.setItem("onboarding_complete", "1")
+      setShowOnboarding(false)
+      await fetchDashboardTasks()
+    } else {
+      const errData = await res.json().catch(() => ({}))
+      toast.error(errData.error || "Could not create habit.")
     }
-    return weeks
-  })()
+  }
+
+  // Habits scheduled for today
+  const todaysItems = tasks
+    .map((task) => ({
+      task,
+      occurrence: task.occurrences.find((o) => o.date === todayKey) ?? null,
+      streaks: calculateStreaks(task.occurrences, task),
+    }))
+    .filter((item) => item.occurrence !== null)
+
+  const todayGoal = todaysItems.length
+  const todayCompleted = todaysItems.filter(
+    (item) => item.occurrence?.status === Status.DONE
+  ).length
+
+  const topStreaks = [...tasks]
+    .map((task) => ({
+      task,
+      ...calculateStreaks(task.occurrences, task),
+    }))
+    .sort((a, b) => b.currentStreak - a.currentStreak)
+    .slice(0, 5)
+
+  const firstName = session?.user?.name?.split(" ")[0]
 
   return (
     <AppShell>
-      <div className="min-h-screen flex flex-col bg-[var(--background)] text-[var(--foreground)] font-sans antialiased">
-        <HeaderNav onAddHabitClick={openAddModal} activeView="Month" />
+      <div className="min-h-screen flex flex-col bg-[var(--background)]">
+        <HeaderNav onAddHabitClick={() => setIsAddModalOpen(true)} />
 
         {status === "loading" || status === "unauthenticated" || isLoading ? (
           <DashboardSkeleton />
         ) : (
-          <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
-            {/* Month / Year Filter Sidebar */}
-            <DashboardSidebar
-              selectedYear={selectedYear}
-              selectedMonth={selectedMonth}
-              onYearChange={(y) => setSelectedYear(y)}
-              onMonthChange={(m) => setSelectedMonth(m)}
-            />
+          <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+            {/* Greeting */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-widest text-[var(--primary)]">
+                  {todayLabel}
+                </p>
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1">
+                  {firstName ? `Welcome back, ${firstName}` : "Today's Focus"}
+                </h1>
+              </div>
 
-            {/* Main Content */}
-            <main className="flex-1 flex flex-col overflow-auto min-w-0">
+              <div className="flex items-center gap-2">
+                <Link href="/tracker">
+                  <Button variant="outline" size="sm">
+                    Open Tracker
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Button>
+                </Link>
+                <Button size="sm" onClick={() => setIsAddModalOpen(true)}>
+                  <Plus className="w-4 h-4" />
+                  Add Habit
+                </Button>
+              </div>
+            </div>
+
+            {/* AI Weekly Summary */}
+            <div className="-mx-4">
               <WeeklySummaryCard />
+            </div>
 
-              {/* TOP ROW: Charts + Overall Stats */}
-              <div className="flex flex-col xl:flex-row border-b border-[var(--border)] shrink-0">
-                <div className="flex-1 p-4 border-b xl:border-b-0 xl:border-r border-[var(--border)] min-w-0">
-                  <p className="text-[10px] font-bold tracking-widest uppercase text-[var(--muted-foreground)] mb-2">
-                    Daily Progress
-                  </p>
-                  <MonthlyCompletionChart data={dailyTimeSeries} compact />
-                </div>
-                <div className="flex-1 p-4 border-b xl:border-b-0 xl:border-r border-[var(--border)] min-w-0">
-                  <p className="text-[10px] font-bold tracking-widest uppercase text-[var(--muted-foreground)] mb-2">
-                    Weekly Progress
-                  </p>
-                  <MonthlyCompletionChart data={weeklyTimeSeries} compact />
-                </div>
-                <div className="w-full xl:w-[200px] shrink-0 p-4">
-                  <OverallStatsPanel goal={totalGoal} completed={totalCompleted} />
-                </div>
+            {/* Error Banner */}
+            {fetchError && (
+              <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--card)] text-sm">
+                <AlertTriangle className="w-4 h-4 text-[var(--primary)] shrink-0" />
+                <span className="flex-1 text-[var(--muted-foreground)]">{fetchError}</span>
+                <Button variant="outline" size="sm" onClick={fetchDashboardTasks}>
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Retry
+                </Button>
+              </div>
+            )}
+
+            {/* Main Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Today's Habits Checklist */}
+              <div className="lg:col-span-2">
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                    <div>
+                      <CardTitle className="text-base">Today&apos;s Habits</CardTitle>
+                      <p className="text-xs text-[var(--muted-foreground)] mt-1">
+                        Click the status icon to cycle Done, Missed, Skipped, or Pending.
+                      </p>
+                    </div>
+                    <Link
+                      href="/habits"
+                      className="text-xs font-medium text-[var(--primary)] hover:underline"
+                    >
+                      Manage
+                    </Link>
+                  </CardHeader>
+
+                  <CardContent>
+                    {tasks.length === 0 ? (
+                      <EmptyState onAddTask={() => setIsAddModalOpen(true)} />
+                    ) : todaysItems.length === 0 ? (
+                      <div className="py-10 text-center text-sm text-[var(--muted-foreground)]">
+                        No habits are scheduled for today. Check the{" "}
+                        <Link href="/tracker" className="text-[var(--primary)] hover:underline font-medium">
+                          Tracker
+                        </Link>{" "}
+                        to see upcoming days.
+                      </div>
+                    ) : (
+                      <ul className="divide-y divide-[var(--border)]">
+                        {todaysItems.map(({ task, occurrence, streaks }) => {
+                          if (!occurrence) return null
+                          const catColor = task.category
+                            ? CATEGORY_COLOR[task.category]
+                            : "var(--cat-personal)"
+
+                          return (
+                            <li
+                              key={task.id}
+                              className="py-3.5 flex items-center gap-3 group"
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleToggleToday(task.id, occurrence.id, occurrence.status)
+                                }
+                                aria-label={`Toggle status for ${task.title}`}
+                                className="shrink-0 p-1 rounded-full hover:bg-[var(--muted)] transition-colors cursor-pointer"
+                              >
+                                <StatusIcon status={occurrence.status} />
+                              </button>
+
+                              <div className="flex-1 min-w-0">
+                                <Link
+                                  href={`/habits/${task.id}`}
+                                  className="text-sm font-semibold text-[var(--foreground)] hover:underline truncate block"
+                                >
+                                  {task.title}
+                                </Link>
+                                <div className="flex items-center gap-2 mt-0.5 text-xs text-[var(--muted-foreground)]">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <span
+                                      className="w-2 h-2 rounded-full"
+                                      style={{ backgroundColor: catColor }}
+                                    />
+                                    {task.category ?? "PERSONAL"}
+                                  </span>
+                                  {task.scheduledTime && <span>· {task.scheduledTime}</span>}
+                                </div>
+                              </div>
+
+                              {streaks.currentStreak > 0 && (
+                                <span
+                                  className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--accent)] text-[var(--primary)] shrink-0"
+                                  title="Current streak"
+                                >
+                                  <Flame className="w-3.5 h-3.5" />
+                                  {streaks.currentStreak}d
+                                </span>
+                              )}
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    )}
+                  </CardContent>
+                </Card>
               </div>
 
-              {/* Error Banner */}
-              {fetchError && (
-                <div className="flex items-center gap-3 px-4 py-2 bg-red-50 dark:bg-red-950/30 border-b border-red-200 dark:border-red-900 text-red-700 dark:text-red-400 text-xs">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span className="flex-1">{fetchError}</span>
-                  <button
-                    onClick={() => {
-                      setFetchError(null)
-                      fetchTasksForColumns(columns)
-                    }}
-                    className="flex items-center gap-1 text-xs font-medium underline-offset-2 hover:underline cursor-pointer"
-                  >
-                    <RefreshCw className="w-3 h-3" /> Retry
-                  </button>
-                </div>
-              )}
+              {/* Right Column: Progress + Streaks */}
+              <div className="space-y-6">
+                <OverallStatsPanel goal={todayGoal} completed={todayCompleted} />
 
-              {/* MATRIX: Habit rows */}
-              <div className="flex-1 overflow-auto p-0">
-                <div className="flex items-center justify-between px-4 py-2 border-b border-[var(--border)] bg-[var(--card)]">
-                  <h2 className="text-xs font-bold tracking-widest uppercase text-[var(--muted-foreground)]">
-                    My Habits
-                  </h2>
-                  <button
-                    onClick={openAddModal}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add Habit
-                  </button>
-                </div>
-                <HabitMatrixTable
-                  tasks={tasks}
-                  columns={columns}
-                  daysInPeriod={daysInSelectedMonth}
-                  onToggleStatus={(occurrenceId, currentStatus, taskId) =>
-                    handleToggleStatus(occurrenceId, currentStatus, taskId)
-                  }
-                  onSelectTask={(task) => setSelectedTaskForDetail(task)}
-                  onAddTask={openAddModal}
-                  onEditTask={(task) => {
-                    setEditingTask({
-                      id: task.id,
-                      title: task.title,
-                      category: task.category || Category.PERSONAL,
-                      recurrence: (task.recurrence as Recurrence) || Recurrence.DAILY,
-                      scheduledTime: task.scheduledTime || "08:00 AM",
-                      startDate: formatDateKey(new Date(task.startDate)),
-                      emailReminderEnabled: task.emailReminderEnabled,
-                    })
-                    setIsAddModalOpen(true)
-                  }}
-                  onDeleteTask={handleDeleteTask}
-                />
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-xs font-bold tracking-widest uppercase text-[var(--muted-foreground)] flex items-center gap-2">
+                      <Flame className="w-4 h-4 text-[var(--primary)]" />
+                      Active Streaks
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {topStreaks.length === 0 ? (
+                      <p className="text-xs text-[var(--muted-foreground)] italic">
+                        No habits yet.
+                      </p>
+                    ) : (
+                      <ul className="space-y-2.5">
+                        {topStreaks.map(({ task, currentStreak, bestStreak }) => (
+                          <li key={task.id} className="flex items-center justify-between gap-2 text-xs">
+                            <Link
+                              href={`/habits/${task.id}`}
+                              className="truncate text-[var(--foreground)] hover:underline font-medium"
+                            >
+                              {task.title}
+                            </Link>
+                            <span className="shrink-0 text-[var(--muted-foreground)]">
+                              <strong className="text-[var(--foreground)]">{currentStreak}d</strong>{" "}
+                              <span className="opacity-75">(best {bestStreak}d)</span>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </CardContent>
+                </Card>
               </div>
-
-              {/* BOTTOM ROW: Heatmap + Top 10 */}
-              <div className="flex flex-col xl:flex-row border-t border-[var(--border)] shrink-0 min-h-[280px]">
-                <div className="flex-1 p-4 border-b xl:border-b-0 xl:border-r border-[var(--border)] overflow-hidden">
-                  <ConsistencyHeatmap
-                    tasks={tasks}
-                    columns={columns}
-                    selectedYear={selectedYear}
-                    selectedMonth={selectedMonth}
-                  />
-                </div>
-                <div className="w-full xl:w-[240px] shrink-0 p-4">
-                  <TopHabitsPanel tasks={tasks} />
-                </div>
-              </div>
-            </main>
-          </div>
+            </div>
+          </main>
         )}
 
-        {/* Modals */}
         <AddEditTaskModal
           isOpen={isAddModalOpen}
-          onClose={() => {
-            setIsAddModalOpen(false)
-            setEditingTask(null)
-          }}
-          onSubmit={handleSaveTask}
-          initialData={editingTask}
-        />
-
-        <TaskDetailModal
-          task={selectedTaskForDetail}
-          isOpen={Boolean(selectedTaskForDetail)}
-          onClose={() => setSelectedTaskForDetail(null)}
+          onClose={() => setIsAddModalOpen(false)}
+          onSubmit={handleCreateTask}
         />
 
         {showOnboarding && (
           <OnboardingModal
-            onComplete={async (data) => {
-              await handleSaveTask(data)
-            }}
+            onComplete={handleCreateTask}
             onDismiss={() => {
               setShowOnboarding(false)
               localStorage.setItem("onboarding_complete", "1")
             }}
           />
         )}
-
-        <footer className="border-t border-[var(--border)] bg-[var(--card)] py-4 shrink-0">
-          <div className="px-6 flex flex-col sm:flex-row items-center justify-between text-xs text-[var(--muted-foreground)] gap-2">
-            <div>© 2026 Serene Habit. Stay Mindful.</div>
-            <div className="flex items-center gap-6">
-              <Link href="/" className="hover:text-[var(--foreground)] transition-colors">
-                Home
-              </Link>
-              <Link href="/settings" className="hover:text-[var(--foreground)] transition-colors">
-                Settings
-              </Link>
-            </div>
-          </div>
-        </footer>
       </div>
     </AppShell>
   )

@@ -4,7 +4,15 @@ import React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { signOut } from "next-auth/react"
-import { LayoutDashboard, Settings, LogOut, Sparkles } from "lucide-react"
+import {
+  LayoutDashboard,
+  Grid3X3,
+  ListChecks,
+  BarChart3,
+  Settings,
+  LogOut,
+  Sparkles,
+} from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface NavItem {
@@ -15,6 +23,9 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/tracker", label: "Tracker", icon: Grid3X3 },
+  { href: "/habits", label: "Habits", icon: ListChecks },
+  { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings },
 ]
 
@@ -89,7 +100,7 @@ export function AppShell({ children }: AppShellProps) {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-sm flex items-center justify-around px-2"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-sm flex items-center justify-around px-1"
       >
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const isActive = pathname === href || pathname.startsWith(`${href}/`)
@@ -98,26 +109,17 @@ export function AppShell({ children }: AppShellProps) {
               key={href}
               href={href}
               className={cn(
-                "flex flex-col items-center justify-center gap-1 px-4 py-1.5 rounded-lg text-[11px] font-medium transition-colors min-w-[72px]",
+                "flex flex-col items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[10px] font-medium transition-colors flex-1 min-w-0",
                 isActive
                   ? "text-[var(--primary)] font-semibold"
                   : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
               )}
             >
-              <Icon className="w-5 h-5" />
-              <span>{label}</span>
+              <Icon className="w-5 h-5 shrink-0" />
+              <span className="truncate">{label}</span>
             </Link>
           )
         })}
-
-        <button
-          type="button"
-          onClick={() => signOut({ callbackUrl: "/" })}
-          className="flex flex-col items-center justify-center gap-1 px-4 py-1.5 rounded-lg text-[11px] font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors min-w-[72px] cursor-pointer"
-        >
-          <LogOut className="w-5 h-5" />
-          <span>Sign out</span>
-        </button>
       </nav>
     </div>
   )

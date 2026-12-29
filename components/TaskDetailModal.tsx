@@ -1,6 +1,7 @@
 "use client"
 
 import React from "react"
+import Link from "next/link"
 import { TaskWithOccurrences } from "@/components/HabitMatrixTable"
 import { X, CheckCircle2, XCircle, Flame, Trophy } from "lucide-react"
 import { calculateStreaks } from "@/lib/streaks"
@@ -113,10 +114,17 @@ export function TaskDetailModal({ task, isOpen, onClose }: TaskDetailModalProps)
         </div>
 
         {/* ── Footer ────────────────────────────────────────────────── */}
-        <div className="flex justify-end pt-2">
+        <div className="flex items-center justify-between pt-2">
+          <Link
+            href={`/habits/${task.id}`}
+            onClick={onClose}
+            className="text-xs font-medium text-[var(--primary)] hover:underline"
+          >
+            View full history →
+          </Link>
           <button
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold rounded-lg bg-[var(--muted)] text-[var(--foreground)] hover:bg-[var(--border)] transition-colors"
+            className="px-4 py-2 text-xs font-semibold rounded-lg bg-[var(--muted)] text-[var(--foreground)] hover:bg-[var(--border)] transition-colors cursor-pointer"
           >
             Close
           </button>

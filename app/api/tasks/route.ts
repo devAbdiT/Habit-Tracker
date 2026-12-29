@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const start = searchParams.get("start")
     const end = searchParams.get("end")
+    const includeArchived = searchParams.get("includeArchived") === "true"
 
     // If a date range is requested, ensure occurrence records exist lazily
     if (start && end) {
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest) {
     const tasks = await prisma.task.findMany({
       where: {
         userId,
-        archived: false,
+        ...(includeArchived ? {} : { archived: false }),
       },
       include: {
         occurrences: start && end ? {

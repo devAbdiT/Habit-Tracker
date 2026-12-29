@@ -5,7 +5,7 @@ import { authConfig } from "./auth"
 // Use the edge-safe config (no Prisma, no bcrypt) for middleware
 const { auth } = NextAuth(authConfig)
 
-const PROTECTED_PREFIXES = ["/dashboard", "/settings"]
+const PROTECTED_PREFIXES = ["/dashboard", "/tracker", "/habits", "/analytics", "/settings"]
 
 export default auth((req) => {
   const { pathname } = req.nextUrl
