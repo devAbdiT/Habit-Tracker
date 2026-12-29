@@ -14,6 +14,7 @@ import {
   ArchiveRestore,
   AlertTriangle,
   RefreshCw,
+  Download,
 } from "lucide-react"
 import { AppShell } from "@/components/AppShell"
 import { HeaderNav } from "@/components/HeaderNav"
@@ -180,16 +181,24 @@ export default function HabitsPage() {
                   Search, filter, archive, or click any habit to view its history.
                 </p>
               </div>
-              <Button
-                size="sm"
-                onClick={() => {
-                  setEditingTask(null)
-                  setIsAddModalOpen(true)
-                }}
-              >
-                <Plus className="w-4 h-4" />
-                Add Habit
-              </Button>
+              <div className="flex items-center gap-2">
+                <a href="/api/export" download>
+                  <Button variant="outline" size="sm">
+                    <Download className="w-4 h-4" />
+                    Export CSV
+                  </Button>
+                </a>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setEditingTask(null)
+                    setIsAddModalOpen(true)
+                  }}
+                >
+                  <Plus className="w-4 h-4" />
+                  Add Habit
+                </Button>
+              </div>
             </div>
 
             {/* Search & Filters */}

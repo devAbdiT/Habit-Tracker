@@ -28,6 +28,12 @@ enum Status {
   SKIPPED
 }
 
+enum GoalPeriod {
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
 model Task {
   id            String       @id @default(uuid())
   userId        String
@@ -44,8 +50,26 @@ model Task {
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt
   occurrences   Occurrence[]
+  goals         Goal[]
 
   @@map("tasks")
+}
+
+model Goal {
+  id          String     @id @default(uuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taskId      String
+  task        Task       @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  title       String
+  period      GoalPeriod
+  targetCount Int        // e.g. 5/week, 20/month, 200/year
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([userId])
+  @@index([taskId])
+  @@map("goals")
 }
 
 model Occurrence {
@@ -80,6 +104,7 @@ model User {
   accounts       Account[]
   sessions       Session[]
   tasks          Task[]
+  goals          Goal[]
 }
 
 model Account {

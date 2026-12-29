@@ -8,12 +8,14 @@ import {
   LayoutDashboard,
   Grid3X3,
   ListChecks,
+  Target,
   BarChart3,
   Settings,
   LogOut,
   Sparkles,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { ReminderChecker } from "@/components/ReminderChecker"
 
 interface NavItem {
   href: string
@@ -25,6 +27,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/tracker", label: "Tracker", icon: Grid3X3 },
   { href: "/habits", label: "Habits", icon: ListChecks },
+  { href: "/goals", label: "Goals", icon: Target },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings },
 ]
@@ -94,6 +97,7 @@ export function AppShell({ children }: AppShellProps) {
 
       {/* Main Content Area (extra bottom padding on mobile so bottom nav doesn't overlap) */}
       <div className="flex-1 flex flex-col min-w-0 pb-16 md:pb-0">
+        <ReminderChecker />
         {children}
       </div>
 
