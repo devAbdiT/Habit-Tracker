@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
+import Link from "next/link"
 import { AlertTriangle, RefreshCw } from "lucide-react"
 
 export default function SettingsError({
@@ -36,9 +37,9 @@ export default function SettingsError({
             <RefreshCw className="w-4 h-4" />
             Try again
           </button>
-          <a href="/" className="text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
+          <Link href="/dashboard" className="text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
             ← Back to dashboard
-          </a>
+          </Link>
         </div>
       </div>
     </div>

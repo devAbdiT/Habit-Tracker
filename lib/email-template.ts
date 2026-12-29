@@ -25,7 +25,7 @@ export function getReminderEmailTemplate(taskTitle: string, scheduledTime: strin
         
         <p>This is a quick reminder to complete your habit today to keep your streak going!</p>
         
-        <a href="${appUrl}" class="button">Log Habit Now</a>
+        <a href="${appUrl}/dashboard" class="button">Log Habit Now</a>
         
         <div class="footer">
           <p>You received this email because you have email reminders enabled for this habit.</p>

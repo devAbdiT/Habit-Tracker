@@ -1,467 +1,416 @@
-"use client"
+import Link from "next/link"
+import { auth } from "@/auth"
+import {
+  Sparkles,
+  ArrowRight,
+  CalendarCheck2,
+  Flame,
+  Bell,
+  Wand2,
+  CheckCircle2,
+  XCircle,
+  MinusCircle,
+  Circle,
+  Heart,
+  Brain,
+  BookOpen,
+  Sun,
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { ThemeToggle } from "@/components/ThemeToggle"
 
-import React, { useState, useEffect, useCallback } from "react"
-import { toast } from "sonner"
-import { useSession } from "next-auth/react"
-import { useRouter } from "next/navigation"
-import { DashboardSidebar } from "@/components/DashboardSidebar"
-import { OverallStatsPanel } from "@/components/OverallStatsPanel"
-import { TopHabitsPanel } from "@/components/TopHabitsPanel"
-import { HabitMatrixTable, TaskWithOccurrences, ColumnDay } from "@/components/HabitMatrixTable"
-import { MonthlyCompletionChart } from "@/components/MonthlyCompletionChart"
-import { AddEditTaskModal, TaskFormData } from "@/components/AddEditTaskModal"
-import { TaskDetailModal } from "@/components/TaskDetailModal"
-import { DashboardSkeleton } from "@/components/DashboardSkeleton"
-import { OnboardingModal } from "@/components/OnboardingModal"
-import { HeaderNav } from "@/components/HeaderNav"
-import { Status, Category, Recurrence } from "@/lib/types"
-import { ConsistencyHeatmap } from "@/components/ConsistencyHeatmap"
-import { WeeklySummaryCard } from "@/components/WeeklySummaryCard"
-import { AlertTriangle, RefreshCw, Plus } from "lucide-react"
+type PreviewStatus = "DONE" | "MISSED" | "SKIPPED" | "PENDING"
 
-export default function DashboardPage() {
-  const { data: session, status } = useSession()
-  const router = useRouter()
+const PREVIEW_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
-  const today = new Date()
-  const [selectedYear, setSelectedYear] = useState(today.getFullYear())
-  const [selectedMonth, setSelectedMonth] = useState(today.getMonth())
+const PREVIEW_HABITS = [
+  {
+    title: "Morning Walk",
+    time: "07:00 AM",
+    category: "Health",
+    color: "var(--cat-health)",
+    icon: Heart,
+    statuses: ["DONE", "DONE", "DONE", "DONE", "DONE", "SKIPPED", "PENDING"] as PreviewStatus[],
+  },
+  {
+    title: "Deep Focus Block",
+    time: "09:30 AM",
+    category: "Work",
+    color: "var(--cat-work)",
+    icon: Brain,
+    statuses: ["DONE", "DONE", "MISSED", "DONE", "DONE", "DONE", "PENDING"] as PreviewStatus[],
+  },
+  {
+    title: "Read 20 Pages",
+    time: "08:30 PM",
+    category: "Learning",
+    color: "var(--cat-learning)",
+    icon: BookOpen,
+    statuses: ["DONE", "DONE", "DONE", "SKIPPED", "DONE", "DONE", "PENDING"] as PreviewStatus[],
+  },
+  {
+    title: "Evening Journal",
+    time: "09:30 PM",
+    category: "Personal",
+    color: "var(--cat-personal)",
+    icon: Sun,
+    statuses: ["DONE", "MISSED", "DONE", "DONE", "DONE", "DONE", "PENDING"] as PreviewStatus[],
+  },
+]
 
-  const [tasks, setTasks] = useState<TaskWithOccurrences[]>([])
-  const [columns, setColumns] = useState<ColumnDay[]>([])
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false)
-  const [editingTask, setEditingTask] = useState<TaskFormData | null>(null)
-  const [selectedTaskForDetail, setSelectedTaskForDetail] = useState<TaskWithOccurrences | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [fetchError, setFetchError] = useState<string | null>(null)
-  const [showOnboarding, setShowOnboarding] = useState(false)
-  const [analyticsData, setAnalyticsData] = useState({
-    consistencyScore: 0,
-    scoreChange: "",
-    timeSeries: [] as { period: string; done: number; missed: number }[],
-    categoryDistribution: [] as { name: string; value: number }[],
-  })
+const FEATURES = [
+  {
+    icon: CalendarCheck2,
+    title: "Clear Habit Matrix",
+    description:
+      "See your whole month in one calm table. Click any day cell to cycle through Done, Missed, Skipped, or Pending.",
+  },
+  {
+    icon: Flame,
+    title: "Streaks & Heatmaps",
+    description:
+      "Spot patterns fast with automatic current and best streaks, plus a 26-week activity history for every habit.",
+  },
+  {
+    icon: Wand2,
+    title: "Natural Language Input",
+    description:
+      "Type a habit like \"study TypeScript every day at 7pm\" and Gemini fills in the title, category, and schedule.",
+  },
+  {
+    icon: Bell,
+    title: "Gentle Email Reminders",
+    description:
+      "Turn on reminders per habit so you get a helpful nudge when it's time — no noisy browser pop-ups required.",
+  },
+]
 
-  const daysInSelectedMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate()
+const STEPS = [
+  {
+    step: "1",
+    title: "Add your habits",
+    description:
+      "Start small with 2–4 daily or weekly routines. Organize them under Health, Work, Learning, or Personal.",
+  },
+  {
+    step: "2",
+    title: "Check in each day",
+    description:
+      "Open your dashboard, click a cell to log progress, and review your weekly momentum without clutter.",
+  },
+  {
+    step: "3",
+    title: "Build steady consistency",
+    description:
+      "Click any habit to inspect its streak and heatmap, and read short AI-generated weekly insights.",
+  },
+]
 
-  // Compute all days in the selected month as columns
-  const computeMonthColumns = useCallback(
-    (year: number, month: number): ColumnDay[] => {
-      const todayKey = today.toISOString().split("T")[0]
-      const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-      const daysInMonth = new Date(year, month + 1, 0).getDate()
-      const cols: ColumnDay[] = []
-
-      for (let d = 1; d <= daysInMonth; d++) {
-        const date = new Date(year, month, d)
-        const key = date.toISOString().split("T")[0]
-        cols.push({
-          key,
-          dayLabel: dayNames[date.getDay()],
-          dateLabel: `${d}`,
-          isToday: key === todayKey,
-        })
-      }
-      return cols
-    },
-    []
-  )
-
-  const fetchTasksForColumns = useCallback(async (cols: ColumnDay[]) => {
-    if (!cols || cols.length === 0) return
-    try {
-      const start = cols[0].key
-      const end = cols[cols.length - 1].key
-      const res = await fetch(`/api/tasks?start=${start}&end=${end}`)
-      if (res.ok) {
-        const data = await res.json()
-        setTasks(data)
-        setFetchError(null)
-      } else {
-        throw new Error("Failed to load tasks")
-      }
-    } catch (err) {
-      console.error("Error fetching tasks:", err)
-      setFetchError("Could not load your habits. Check your connection and try again.")
-    }
-  }, [])
-
-  const fetchAnalytics = useCallback(async () => {
-    try {
-      const res = await fetch("/api/analytics")
-      if (res.ok) {
-        const data = await res.json()
-        setAnalyticsData({
-          consistencyScore: data.consistencyScore,
-          scoreChange: data.scoreChange,
-          timeSeries: data.timeSeries,
-          categoryDistribution: data.categoryDistribution || [],
-        })
-      }
-    } catch (err) {
-      console.error("Error fetching analytics:", err)
-    }
-  }, [])
-
-  // Load when selected year/month changes
-  useEffect(() => {
-    const newCols = computeMonthColumns(selectedYear, selectedMonth)
-    setColumns(newCols)
-    const load = async () => {
-      setIsLoading(true)
-      await Promise.all([fetchTasksForColumns(newCols), fetchAnalytics()])
-      setIsLoading(false)
-    }
-    load()
-  }, [selectedYear, selectedMonth, computeMonthColumns, fetchTasksForColumns, fetchAnalytics])
-
-  useEffect(() => {
-    if (!isLoading && tasks.length === 0) {
-      const done = localStorage.getItem("onboarding_complete")
-      if (!done) setShowOnboarding(true)
-    }
-  }, [isLoading, tasks.length])
-
-  const handleToggleStatus = async (
-    occurrenceId: string,
-    currentStatus: Status,
-    taskId: string,
-    dateStr: string
-  ) => {
-    const statusCycle: Record<Status, Status> = {
-      [Status.PENDING]: Status.DONE,
-      [Status.DONE]: Status.MISSED,
-      [Status.MISSED]: Status.SKIPPED,
-      [Status.SKIPPED]: Status.PENDING,
-    }
-    const nextStatus = statusCycle[currentStatus] || Status.DONE
-
-    setTasks((prevTasks) =>
-      prevTasks.map((t) => {
-        if (t.id !== taskId) return t
-        return {
-          ...t,
-          occurrences: t.occurrences.map((o) =>
-            o.id === occurrenceId ? { ...o, status: nextStatus } : o
-          ),
-        }
-      })
-    )
-
-    if (nextStatus === Status.DONE) {
-      toast.success("Marked as done! 🔥", { duration: 2000 })
-    }
-
-    try {
-      await fetch(`/api/occurrences/${occurrenceId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: nextStatus }),
-      })
-      fetchAnalytics()
-    } catch (err) {
-      console.error("Error updating occurrence:", err)
-      toast.error("Failed to save. Please try again.")
-      fetchTasksForColumns(columns)
-    }
+function PreviewStatusIcon({ status }: { status: PreviewStatus }) {
+  // Status colors are reserved strictly for these status indicator icons
+  switch (status) {
+    case "DONE":
+      return (
+        <CheckCircle2
+          aria-label="Done"
+          className="w-4 h-4 mx-auto text-[var(--status-done)] fill-[var(--status-done)]/10"
+        />
+      )
+    case "MISSED":
+      return (
+        <XCircle
+          aria-label="Missed"
+          className="w-4 h-4 mx-auto text-[var(--status-missed)] fill-[var(--status-missed)]/10"
+        />
+      )
+    case "SKIPPED":
+      return (
+        <MinusCircle
+          aria-label="Skipped"
+          className="w-4 h-4 mx-auto text-[var(--status-skipped)] fill-[var(--status-skipped)]/10"
+        />
+      )
+    case "PENDING":
+    default:
+      return (
+        <Circle
+          aria-label="Pending"
+          className="w-4 h-4 mx-auto text-[var(--status-pending)] stroke-[1.5]"
+        />
+      )
   }
+}
 
-  const handleSaveTask = async (data: TaskFormData) => {
-    if (editingTask && editingTask.id) {
-      const res = await fetch(`/api/tasks/${editingTask.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      })
-      if (res.ok) {
-        toast.success("Habit updated!")
-        fetchTasksForColumns(columns)
-        fetchAnalytics()
-      } else {
-        const errData = await res.json().catch(() => ({}))
-        toast.error(`Error updating habit: ${errData.error || "Please check your DATABASE_URL."}`)
-      }
-    } else {
-      const tempId = `temp-${Date.now()}`
-      const tempOccurrences = columns.map((col) => ({
-        id: `occ-${tempId}-${col.key}`,
-        taskId: tempId,
-        date: col.key,
-        status: Status.PENDING,
-        completedAt: null,
-        notes: null,
-        lastReminderSentAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }))
-
-      const optimisticTask: TaskWithOccurrences = {
-        id: tempId,
-        userId: "default-user",
-        title: data.title,
-        category: (data.category as Category) || Category.PERSONAL,
-        recurrence: data.recurrence || Recurrence.DAILY,
-        scheduledTime: data.scheduledTime || "08:00 AM",
-        startDate: new Date(data.startDate),
-        endDate: null,
-        emailReminderEnabled: data.emailReminderEnabled ?? true,
-        archived: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        occurrences: tempOccurrences,
-      }
-
-      setTasks((prev) => [...prev, optimisticTask])
-
-      const res = await fetch("/api/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      })
-
-      if (res.ok) {
-        toast.success(`Habit "${data.title}" created! 🌱`)
-        localStorage.setItem("onboarding_complete", "1")
-        setShowOnboarding(false)
-        fetchTasksForColumns(columns)
-        fetchAnalytics()
-      } else {
-        const errData = await res.json().catch(() => ({}))
-        toast.error(
-          `Database error: ${errData.error || "Could not reach the database. Please verify your DATABASE_URL in .env."}`
-        )
-      }
-    }
-    setEditingTask(null)
-  }
-
-  const handleDeleteTask = async (taskId: string) => {
-    if (!confirm("Are you sure you want to delete this habit?")) return
-    const prevTasks = tasks
-    setTasks((prev) => prev.filter((t) => t.id !== taskId))
-    try {
-      const res = await fetch(`/api/tasks/${taskId}`, { method: "DELETE" })
-      if (res.ok) {
-        toast.success("Habit deleted.")
-        fetchAnalytics()
-      } else {
-        throw new Error("Delete failed")
-      }
-    } catch (err) {
-      console.error("Error deleting task:", err)
-      toast.error("Failed to delete. Please try again.")
-      setTasks(prevTasks)
-    }
-  }
-
-  const openAddModal = () => {
-    if (status === "unauthenticated") {
-      router.push("/signup")
-      return
-    }
-    setEditingTask(null)
-    setIsAddModalOpen(true)
-  }
-
-  // Overall stats
-  const totalCompleted = tasks.reduce(
-    (sum, t) => sum + t.occurrences.filter((o) => o.status === Status.DONE).length,
-    0
-  )
-  const totalGoal = tasks.length * daysInSelectedMonth
-
-  // Daily progress series — done/missed counts per day in the selected month
-  const dailyTimeSeries = columns.map((col) => {
-    let done = 0
-    let missed = 0
-    tasks.forEach((t) => {
-      t.occurrences.forEach((o) => {
-        if (o.date === col.key) {
-          if (o.status === Status.DONE) done++
-          else if (o.status === Status.MISSED) missed++
-        }
-      })
-    })
-    return { period: col.dateLabel, done, missed }
-  })
-
-  // Weekly progress series — done/missed counts grouped by week (Mon-Sun)
-  const weeklyTimeSeries = (() => {
-    const weeks: { period: string; done: number; missed: number }[] = []
-    let wNum = 1
-    let bucketStart = 0
-
-    for (let i = 0; i < columns.length; i++) {
-      const isLast = i === columns.length - 1
-      const nextIsMon = i + 1 < columns.length && columns[i + 1].dayLabel === "Mon"
-
-      if (nextIsMon || isLast) {
-        const bucket = columns.slice(bucketStart, i + 1)
-        const done = tasks.reduce((s, t) => {
-          return s + t.occurrences.filter((o) => bucket.some((c) => c.key === o.date) && o.status === Status.DONE).length
-        }, 0)
-        const missed = tasks.reduce((s, t) => {
-          return s + t.occurrences.filter((o) => bucket.some((c) => c.key === o.date) && o.status === Status.MISSED).length
-        }, 0)
-        weeks.push({ period: `W${wNum++}`, done, missed })
-        bucketStart = i + 1
-      }
-    }
-    return weeks
-  })()
+export default async function LandingPage() {
+  const session = await auth()
+  const isSignedIn = Boolean(session?.user)
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--background)] text-[var(--foreground)] font-sans antialiased">
-      {/* Top Nav */}
-      <HeaderNav
-        onAddHabitClick={openAddModal}
-        activeView="Month"
-      />
-
-      {isLoading ? (
-        <DashboardSkeleton />
-      ) : (
-        <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
-          {/* Left Sidebar */}
-          <DashboardSidebar
-            selectedYear={selectedYear}
-            selectedMonth={selectedMonth}
-            onYearChange={(y) => setSelectedYear(y)}
-            onMonthChange={(m) => setSelectedMonth(m)}
-          />
-
-          {/* Main Content */}
-          <main className="flex-1 flex flex-col overflow-auto">
-            <WeeklySummaryCard />
-
-            {/* TOP ROW: Charts + Overall Stats */}
-            <div className="flex flex-col xl:flex-row border-b border-[var(--border)] shrink-0">
-              {/* Daily Progress Chart */}
-              <div className="flex-1 p-4 border-b xl:border-b-0 xl:border-r border-[var(--border)] min-w-0">
-                <p className="text-[10px] font-bold tracking-widest uppercase text-[var(--muted-foreground)] mb-2">Daily Progress</p>
-                <MonthlyCompletionChart data={dailyTimeSeries} compact />
-              </div>
-              {/* Weekly Progress Chart */}
-              <div className="flex-1 p-4 border-b xl:border-b-0 xl:border-r border-[var(--border)] min-w-0">
-                <p className="text-[10px] font-bold tracking-widest uppercase text-[var(--muted-foreground)] mb-2">Weekly Progress</p>
-                <MonthlyCompletionChart data={weeklyTimeSeries} compact />
-              </div>
-              {/* Overall Stats */}
-              <div className="w-full xl:w-[200px] shrink-0 p-4">
-                <OverallStatsPanel goal={totalGoal} completed={totalCompleted} />
-              </div>
+    <div className="min-h-screen flex flex-col bg-[var(--background)] text-[var(--foreground)]">
+      {/* Top Navbar */}
+      <header className="w-full border-b border-[var(--border)] bg-[var(--card)]/90 backdrop-blur-sm sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <Link href="/" className="flex items-center gap-2.5 hover:opacity-90 transition-opacity">
+            <div className="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shadow-xs">
+              <Sparkles className="w-4 h-4" />
             </div>
+            <span className="font-bold text-lg tracking-tight">Serene Habit</span>
+          </Link>
 
-            {/* Error Banner */}
-            {fetchError && (
-              <div className="flex items-center gap-3 px-4 py-2 bg-red-50 dark:bg-red-950/30 border-b border-red-200 dark:border-red-900 text-red-700 dark:text-red-400 text-xs">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span className="flex-1">{fetchError}</span>
-                <button
-                  onClick={() => {
-                    setFetchError(null)
-                    fetchTasksForColumns(columns)
-                    fetchAnalytics()
-                  }}
-                  className="flex items-center gap-1 text-xs font-medium underline-offset-2 hover:underline"
-                >
-                  <RefreshCw className="w-3 h-3" /> Retry
-                </button>
-              </div>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <ThemeToggle />
+            {isSignedIn ? (
+              <Link href="/dashboard">
+                <Button size="sm">
+                  Go to Dashboard
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </Link>
+            ) : (
+              <>
+                <Link href="/signin">
+                  <Button variant="ghost" size="sm">
+                    Log in
+                  </Button>
+                </Link>
+                <Link href="/signup">
+                  <Button size="sm">Sign up</Button>
+                </Link>
+              </>
             )}
-
-            {/* MATRIX: Habit rows */}
-            <div className="flex-1 overflow-auto p-0">
-              <div className="flex items-center justify-between px-4 py-2 border-b border-[var(--border)] bg-[var(--card)]">
-                <h2 className="text-xs font-bold tracking-widest uppercase text-[var(--muted-foreground)]">My Habits</h2>
-                <button
-                  onClick={openAddModal}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Add Habit
-                </button>
-              </div>
-              <HabitMatrixTable
-                tasks={tasks}
-                columns={columns}
-                daysInPeriod={daysInSelectedMonth}
-                onToggleStatus={handleToggleStatus}
-                onAddTask={openAddModal}
-                onEditTask={(task) => {
-                  setEditingTask({
-                    id: task.id,
-                    title: task.title,
-                    category: task.category || Category.PERSONAL,
-                    recurrence: (task.recurrence as Recurrence) || Recurrence.DAILY,
-                    scheduledTime: task.scheduledTime || "08:00 AM",
-                    startDate: new Date(task.startDate).toISOString().split("T")[0],
-                    emailReminderEnabled: task.emailReminderEnabled,
-                  })
-                  setIsAddModalOpen(true)
-                }}
-                onDeleteTask={handleDeleteTask}
-              />
-            </div>
-
-            {/* BOTTOM ROW: Heatmap + Top 10 */}
-            <div className="flex flex-col xl:flex-row border-t border-[var(--border)] shrink-0 min-h-[280px]">
-              <div className="flex-1 p-4 border-b xl:border-b-0 xl:border-r border-[var(--border)] overflow-hidden">
-                <ConsistencyHeatmap
-                  tasks={tasks}
-                  columns={columns}
-                  selectedYear={selectedYear}
-                  selectedMonth={selectedMonth}
-                />
-              </div>
-              <div className="w-full xl:w-[240px] shrink-0 p-4">
-                <TopHabitsPanel tasks={tasks} />
-              </div>
-            </div>
-          </main>
-        </div>
-      )}
-
-      {/* Modals */}
-      <AddEditTaskModal
-        isOpen={isAddModalOpen}
-        onClose={() => {
-          setIsAddModalOpen(false)
-          setEditingTask(null)
-        }}
-        onSubmit={handleSaveTask}
-        initialData={editingTask}
-      />
-
-      <TaskDetailModal
-        task={selectedTaskForDetail}
-        isOpen={Boolean(selectedTaskForDetail)}
-        onClose={() => setSelectedTaskForDetail(null)}
-      />
-
-      {showOnboarding && (
-        <OnboardingModal
-          onComplete={async (data) => {
-            await handleSaveTask(data)
-          }}
-          onDismiss={() => {
-            setShowOnboarding(false)
-            localStorage.setItem("onboarding_complete", "1")
-          }}
-        />
-      )}
-
-      <footer className="border-t border-[var(--border)] bg-[var(--card)] py-4 shrink-0">
-        <div className="px-6 flex flex-col sm:flex-row items-center justify-between text-xs text-[var(--muted-foreground)] gap-2">
-          <div>© 2026 Serene Habit. Stay Mindful.</div>
-          <div className="flex items-center gap-6">
-            <a href="#" className="hover:text-[var(--foreground)] transition-colors">Privacy</a>
-            <a href="/settings" className="hover:text-[var(--foreground)] transition-colors">Settings</a>
-            <a href="#" className="hover:text-[var(--foreground)] transition-colors">Support</a>
           </div>
+        </div>
+      </header>
+
+      <main className="flex-1">
+        {/* Hero Section */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-16 pb-12 sm:pt-24 sm:pb-16 text-center">
+          <Badge className="mb-5 px-3 py-1">Calm, consistent daily rhythms</Badge>
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight max-w-3xl mx-auto leading-[1.1]">
+            Build habits that stick,{" "}
+            <span className="text-[var(--primary)]">one quiet day</span> at a time.
+          </h1>
+          <p className="mt-5 text-base sm:text-lg text-[var(--muted-foreground)] max-w-2xl mx-auto leading-relaxed">
+            Serene Habit gives you a clean monthly matrix, gentle reminders, and
+            honest progress insights so you can focus on showing up — not juggling apps.
+          </p>
+
+          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+            {isSignedIn ? (
+              <Link href="/dashboard">
+                <Button size="lg">
+                  Open your dashboard
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              </Link>
+            ) : (
+              <>
+                <Link href="/signup">
+                  <Button size="lg">
+                    Get started free
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                </Link>
+                <Link href="/signin">
+                  <Button variant="outline" size="lg">
+                    Log in to your account
+                  </Button>
+                </Link>
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* Table Preview Section */}
+        <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-20">
+          <Card className="overflow-hidden border-[var(--border)] shadow-sm">
+            <div className="px-4 sm:px-6 py-3.5 border-b border-[var(--border)] bg-[var(--muted)]/50 flex items-center justify-between gap-2">
+              <div className="text-xs font-bold tracking-widest uppercase text-[var(--muted-foreground)]">
+                Habit Matrix Preview
+              </div>
+              <div className="flex items-center gap-3 text-[11px] text-[var(--muted-foreground)]">
+                <span className="inline-flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--status-done)]" /> Done
+                </span>
+                <span className="hidden sm:inline-flex items-center gap-1">
+                  <XCircle className="w-3.5 h-3.5 text-[var(--status-missed)]" /> Missed
+                </span>
+                <span className="hidden sm:inline-flex items-center gap-1">
+                  <MinusCircle className="w-3.5 h-3.5 text-[var(--status-skipped)]" /> Skipped
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Circle className="w-3.5 h-3.5 text-[var(--status-pending)]" /> Pending
+                </span>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[580px]">
+                <thead>
+                  <tr className="border-b border-[var(--border)] bg-[var(--muted)]/20 text-[11px] font-semibold text-[var(--muted-foreground)]">
+                    <th className="py-3 px-4 sm:px-6 w-[230px]">Habit / Category</th>
+                    {PREVIEW_DAYS.map((day, idx) => (
+                      <th
+                        key={day}
+                        className={`py-3 px-2 text-center ${
+                          idx === 6 ? "text-[var(--primary)] bg-[var(--accent)]/40" : ""
+                        }`}
+                      >
+                        {day}
+                        {idx === 6 && <div className="text-[9px] font-bold">Today</div>}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {PREVIEW_HABITS.map((habit) => {
+                    const Icon = habit.icon
+                    return (
+                      <tr key={habit.title} className="hover:bg-[var(--muted)]/20 transition-colors">
+                        <td className="py-3.5 px-4 sm:px-6">
+                          <div className="flex items-center gap-3">
+                            <div
+                              className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+                              style={{ backgroundColor: habit.color }}
+                            >
+                              <Icon className="w-3.5 h-3.5 text-white" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-sm font-semibold text-[var(--foreground)] truncate">
+                                {habit.title}
+                              </div>
+                              <div className="text-[11px] text-[var(--muted-foreground)]">
+                                {habit.category} · {habit.time}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        {habit.statuses.map((st, idx) => (
+                          <td
+                            key={`${habit.title}-${idx}`}
+                            className={`py-3.5 px-2 text-center ${
+                              idx === 6 ? "bg-[var(--accent)]/20" : ""
+                            }`}
+                          >
+                            <PreviewStatusIcon status={st} />
+                          </td>
+                        ))}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </section>
+
+        {/* Features Section */}
+        <section className="border-t border-[var(--border)] bg-[var(--card)]/50 py-16 sm:py-20">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6">
+            <div className="text-center max-w-2xl mx-auto mb-12">
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                Everything you need, nothing in your way
+              </h2>
+              <p className="mt-3 text-sm sm:text-base text-[var(--muted-foreground)]">
+                Thoughtful tools designed to keep your routine calm, readable, and easy to maintain.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {FEATURES.map(({ icon: Icon, title, description }) => (
+                <Card key={title} className="h-full">
+                  <CardHeader className="pb-3">
+                    <div className="w-10 h-10 rounded-lg bg-[var(--accent)] text-[var(--primary)] flex items-center justify-center mb-3">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <CardTitle className="text-base">{title}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm text-[var(--muted-foreground)] leading-relaxed">
+                      {description}
+                    </p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* How It Works Section */}
+        <section className="max-w-5xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">How it works</h2>
+            <p className="mt-3 text-sm sm:text-base text-[var(--muted-foreground)]">
+              Three simple steps from idea to lasting habit.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {STEPS.map(({ step, title, description }) => (
+              <div
+                key={step}
+                className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 space-y-3"
+              >
+                <div className="w-8 h-8 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center text-sm font-bold">
+                  {step}
+                </div>
+                <h3 className="text-base font-semibold">{title}</h3>
+                <p className="text-sm text-[var(--muted-foreground)] leading-relaxed">
+                  {description}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {/* Bottom CTA */}
+          <div className="mt-14 text-center rounded-2xl border border-[var(--border)] bg-[var(--card)] p-8 sm:p-10">
+            <h3 className="text-xl sm:text-2xl font-bold tracking-tight">
+              Ready to build calmer habits?
+            </h3>
+            <p className="mt-2 text-sm text-[var(--muted-foreground)] max-w-md mx-auto">
+              Create your free account in seconds and start tracking today.
+            </p>
+            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <Link href={isSignedIn ? "/dashboard" : "/signup"}>
+                <Button size="lg">
+                  {isSignedIn ? "Go to Dashboard" : "Create free account"}
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              </Link>
+              {!isSignedIn && (
+                <Link href="/signin">
+                  <Button variant="outline" size="lg">
+                    Log in
+                  </Button>
+                </Link>
+              )}
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t border-[var(--border)] bg-[var(--card)] py-6">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[var(--muted-foreground)]">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
+            <span>© 2026 Serene Habit. Stay Mindful.</span>
+          </div>
+          <nav className="flex items-center gap-6">
+            <Link href="/signin" className="hover:text-[var(--foreground)] transition-colors">
+              Log in
+            </Link>
+            <Link href="/signup" className="hover:text-[var(--foreground)] transition-colors">
+              Sign up
+            </Link>
+            <Link href="/dashboard" className="hover:text-[var(--foreground)] transition-colors">
+              Dashboard
+            </Link>
+          </nav>
         </div>
       </footer>
     </div>
   )
 }
-
