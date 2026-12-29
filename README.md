@@ -1,209 +1,94 @@
-# 🌿 Serene Habit Tracker
+# Serene Habit
 
-A modern, full-stack habit tracking application built with **Next.js 16**, **Prisma**, and **PostgreSQL**. Track your daily rhythms across multiple time views, visualize consistency patterns, and build lasting habits — with a clean matrix-style dashboard.
+A calm, mindful habit tracker built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, Prisma, PostgreSQL, NextAuth v5, Recharts, Sonner, Resend, and Gemini.
 
----
+## What Actually Works
 
-## ✨ Features
+### Pages
+- **`/`** — Public landing page with hero, habit matrix preview, features, how it works, sign up / log in buttons, dark mode toggle, and footer.
+- **`/signin`, `/signup`, `/forgot-password`, `/reset-password`** — Email/password authentication, Google OAuth, and email-based password reset using one-time SHA-256-hashed tokens stored in `VerificationToken`.
+- **`/dashboard`** — Today's habits checklist (cycle `PENDING` → `DONE` → `MISSED` → `SKIPPED`), inline daily notes, today's progress ring, active streaks, and AI weekly summary.
+- **`/tracker`** — Habit matrix with **Day**, **Week**, **Month**, and **Year** views, period navigation, and a quick habit detail modal.
+- **`/habits`** — Create, edit, search, filter (category + active/archived), archive/restore, delete habits, and export CSV.
+- **`/habits/[id]`** — Single-habit completion rate, current/best streak, 26-week activity heatmap, edit modal, and history list with inline daily notes.
+- **`/goals`** — Weekly, monthly, and yearly goals linked to habits with threshold-colored progress bars (`≥80%`, `50–79%`, `<50%`).
+- **`/analytics`** — Real consistency score and week-over-week change (or `"No data yet"`), category distribution chart, daily/weekly/monthly completion breakdowns, and per-habit table.
+- **`/settings`** — Edit display name, change password (for Credentials accounts), light/dark theme toggle, per-user timezone (with browser auto-detect), email reminder & notification toggles, browser notification permission/test, and CSV export.
 
-- **Habit Matrix Dashboard** — A high-density spreadsheet-style grid showing habit completion across Day, Week, Month, or Year views
-- **Recurrence Engine** — Supports daily, weekly, monthly, and yearly habit schedules with lazy occurrence generation
-- **Streak Tracking** — Calculates current and best streaks per habit, with today's pending status preserving active runs
-- **Analytics Panel**
-  - Monthly completion bar chart
-  - Consistency score card with week-over-week delta
-  - Category distribution donut chart
-- **Status Cycling** — Each cell cycles through `PENDING → DONE → MISSED → SKIPPED` with optimistic UI updates
-- **Category Tags** — Organize habits under `Health`, `Work`, `Learning`, or `Personal`
-- **Email Reminders** — Optional per-habit email reminders via [Resend](https://resend.com), powered by a cron endpoint
-- **Auth** — Credentials-based authentication using NextAuth v5 with a Prisma adapter and bcrypt password hashing
-- **Onboarding Flow** — First-visit modal guides new users to create their first habit
-- **Settings Page** — Manage email and push notification preferences
-- **Dark Mode** — Full dark/light theme via CSS variables
+### Scheduling & AI
+- **Chosen weekdays**: Habits support `repeatDays` (`0` = Sun … `6` = Sat). Leave empty to use the standard `DAILY` / `WEEKLY` / `MONTHLY` / `YEARLY` recurrence rule.
+- **Skip-safe streaks**: `SKIPPED` days preserve your current streak without incrementing it. Today's `PENDING` day does not break an active streak.
+- **Per-user timezone**: Stored on `User.timezone` (IANA string, default `UTC`) and used for analytics, streaks, goals, auto-fail, and email reminders.
+- **Natural-language habit input**: `/api/ai/parse-task` parses plain-English habit descriptions using Gemini with automatic model fallback (`gemini-3.8-flash` → `gemini-flash-latest` → `gemini-2.5-flash-lite`) and validates categories against the Prisma enum (`HEALTH`, `WORK`, `LEARNING`, `PERSONAL`).
+- **Browser notifications**: Uses the browser Notification API to alert on due pending habits while the app tab is open.
 
----
+### Known Limitations
+- **Browser notifications** fire via a 1-minute in-tab checker (`ReminderChecker`) while Serene Habit is open — there is no background service worker Web Push subscription yet.
+- **Email sending** uses Resend's default sender (`reminders@resend.dev`) in code; replace it with your verified domain before sending to arbitrary external addresses in production.
+- **AI weekly summary cache** is held in memory (`globalThis.weeklySummaryCache`), so it resets across serverless cold starts.
 
-## 🗂️ Project Structure
+## Local Development
 
-```
-├── app/
-│   ├── (auth)/               # Sign-in / register pages
-│   ├── api/
-│   │   ├── analytics/        # GET  – consistency score, time series, category distribution
-│   │   ├── auth/             # NextAuth handler
-│   │   ├── cron/             # POST – email reminder job (call from a cron service)
-│   │   ├── occurrences/      # PATCH – update occurrence status / notes
-│   │   ├── register/         # POST – create a new user account
-│   │   ├── tasks/            # GET, POST, PATCH, DELETE – habit CRUD
-│   │   └── user/             # GET, PATCH – user profile & settings
-│   ├── settings/             # Settings page
-│   ├── globals.css           # Design tokens & Tailwind base styles
-│   ├── layout.tsx            # Root layout with Toaster
-│   └── page.tsx              # Main dashboard (Habit Matrix)
-├── components/
-│   ├── AddEditTaskModal.tsx   # Create / edit habit modal
-│   ├── CategoryDistributionChart.tsx
-│   ├── ConsistencyScoreCard.tsx
-│   ├── DashboardSkeleton.tsx
-│   ├── EmptyState.tsx
-│   ├── GranularityTabs.tsx   # Day / Week / Month / Year switcher
-│   ├── HabitMatrixTable.tsx  # Core spreadsheet grid
-│   ├── HeaderNav.tsx
-│   ├── MonthlyCompletionChart.tsx
-│   ├── OnboardingModal.tsx
-│   ├── SettingsForm.tsx
-│   ├── SparklineChart.tsx
-│   ├── StreakHeatmap.tsx
-│   └── TaskDetailModal.tsx
-├── lib/
-│   ├── email-template.ts     # HTML email template for reminders
-│   ├── prisma.ts             # Singleton Prisma client
-│   ├── recurrence.ts         # Recurrence logic & lazy occurrence generation
-│   ├── streaks.ts            # Current / best streak calculation
-│   ├── streaks.test.ts       # Vitest unit tests for streak logic
-│   ├── types.ts              # Shared enums (Status, Category, Recurrence)
-│   └── utils.ts              # cn() helper
-├── prisma/
-│   ├── schema.prisma         # Database schema
-│   └── seed.ts               # Demo seed data
-├── auth.ts                   # NextAuth configuration (Edge-safe + full)
-├── vitest.config.ts
-└── .env.example
-```
+1. **Install dependencies**
+   ```bash
+   npm install
+   ```
 
----
+2. **Configure environment variables**
+   Copy `.env.example` to `.env` and fill in your values:
+   - `DATABASE_URL` (PostgreSQL connection string)
+   - `AUTH_SECRET` (random 32-byte hex secret)
+   - `NEXTAUTH_URL` and `NEXT_PUBLIC_APP_URL` (`http://localhost:3000` locally)
+   - `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` (optional, for Google OAuth)
+   - `GEMINI_API_KEY` (for natural-language parsing and weekly summaries)
+   - `RESEND_API_KEY` (for reminder and password-reset emails)
+   - `CRON_SECRET` (required bearer token for `/api/cron/*` routes)
 
-## 🧱 Data Model
+3. **Sync the database & generate Prisma Client**
+   ```bash
+   npx prisma db push
+   npx prisma generate
+   ```
 
-| Model                 | Description                                                                    |
-| --------------------- | ------------------------------------------------------------------------------ |
-| `User`                | Account with hashed password, notification preferences                         |
-| `Task`                | A habit definition — title, category, recurrence, start/end date               |
-| `Occurrence`          | One instance of a habit on a specific date — status, notes, reminder timestamp |
-| `Account` / `Session` | NextAuth OAuth tables                                                          |
-| `VerificationToken`   | Email verification                                                             |
+4. **Optional: seed demo data**
+   ```bash
+   npm run db:seed
+   ```
+   Creates demo user `demo@serenehabit.local` / `demo1234` with 4 sample habits and 14 days of history.
 
-**Occurrence statuses:** `PENDING` · `DONE` · `MISSED` · `SKIPPED`
+5. **Start the dev server**
+   ```bash
+   npm run dev
+   ```
 
-**Recurrence types:** `DAILY` · `WEEKLY` · `MONTHLY` · `YEARLY`
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Node.js ≥ 20
-- A PostgreSQL database (local, [Neon](https://neon.tech), or [Vercel Postgres](https://vercel.com/docs/storage/vercel-postgres))
-
-### 1. Clone & Install
+## Tests & Checks
 
 ```bash
-git clone https://github.com/your-username/habit-tracker.git
-cd habit-tracker
-npm install
+npx vitest run     # Unit tests for dates, recurrence, and streaks
+npm run lint       # ESLint
+npm run build      # Prisma generate + Next.js production build
 ```
 
-### 2. Configure Environment Variables
+## Deploying to Vercel (Including Cron Jobs)
 
-```bash
-cp .env.example .env
-```
+1. **Push your repository** to GitHub, GitLab, or Bitbucket and import it in Vercel.
+2. **Add a PostgreSQL database** (e.g. Neon or Vercel Postgres) and push the schema:
+   ```bash
+   npx prisma db push
+   ```
+3. **Set Environment Variables** in Vercel Project Settings → *Environment Variables*:
+   - `DATABASE_URL`
+   - `AUTH_SECRET`
+   - `NEXTAUTH_URL` (your production URL, e.g. `https://your-app.vercel.app`)
+   - `NEXT_PUBLIC_APP_URL` (same production URL)
+   - `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` (optional)
+   - `GEMINI_API_KEY`
+   - `RESEND_API_KEY`
+   - `CRON_SECRET` (generate a strong random secret — Vercel automatically sends it as `Authorization: Bearer <CRON_SECRET>` to cron endpoints)
+4. **Configure Cron Jobs**:
+   This repository includes [vercel.json](./vercel.json):
+   - `/api/cron/auto-fail` — runs hourly (`0 * * * *`) to mark overdue `PENDING` habits strictly before each user's local today as `MISSED`.
+   - `/api/cron/check-reminders` — runs every 15 minutes (`*/15 * * * *`) to send due email reminders in each user's local timezone.
 
-Open `.env` and fill in the values:
-
-```env
-# PostgreSQL connection string
-# Local:  postgresql://postgres:postgres@localhost:5432/habittracker
-# Neon:   postgresql://username:password@ep-xxxxx.aws.neon.tech/neondb?sslmode=require
-DATABASE_URL="postgresql://..."
-
-# NextAuth secret — generate with:
-# node -e "require('crypto').randomBytes(32).toString('hex')"
-AUTH_SECRET="your-secret-here"
-
-# Required in production (your Vercel deployment URL)
-NEXTAUTH_URL="https://your-app.vercel.app"
-
-# (Optional) Resend API key for email reminders
-RESEND_API_KEY="re_..."
-```
-
-### 3. Set Up the Database
-
-```bash
-# Push schema to your database
-npm run db:push
-
-# (Optional) Seed with demo habits
-npm run db:seed
-```
-
-### 4. Run the Development Server
-
-```bash
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) to view the app.
-
----
-
-## 📜 Scripts
-
-| Command               | Description                                     |
-| --------------------- | ----------------------------------------------- |
-| `npm run dev`         | Start the Next.js dev server                    |
-| `npm run build`       | Generate Prisma client and build for production |
-| `npm start`           | Start the production server                     |
-| `npm run lint`        | Run ESLint                                      |
-| `npm run db:push`     | Sync Prisma schema to the database              |
-| `npm run db:generate` | Regenerate Prisma client                        |
-| `npm run db:seed`     | Seed the database with demo data                |
-
----
-
-## 🧪 Testing
-
-Unit tests for streak calculation logic are written with [Vitest](https://vitest.dev):
-
-```bash
-npx vitest run
-```
-
----
-
-## ☁️ Deployment (Vercel)
-
-1. Push the repo to GitHub and import it on [Vercel](https://vercel.com).
-2. Set the environment variables (`DATABASE_URL`, `AUTH_SECRET`, `NEXTAUTH_URL`) in the Vercel dashboard.
-3. Deploy — Vercel runs `prisma generate && next build` automatically on each push.
-
-### Email Reminders (Cron)
-
-The `/api/cron` endpoint sends email reminders for habits with `emailReminderEnabled: true`. Point a cron service (e.g., Vercel Cron, GitHub Actions, or a standalone scheduler) to `POST /api/cron` on your desired schedule.
-
-Set a `RESEND_API_KEY` environment variable to enable email delivery via [Resend](https://resend.com).
-
----
-
-## 🛠️ Tech Stack
-
-| Layer     | Technology                                            |
-| --------- | ----------------------------------------------------- |
-| Framework | [Next.js 16](https://nextjs.org) (App Router)         |
-| Language  | TypeScript 5                                          |
-| Database  | PostgreSQL via [Prisma ORM](https://prisma.io)        |
-| Auth      | [NextAuth v5](https://authjs.dev) (Credentials + JWT) |
-| Styling   | Tailwind CSS v4                                       |
-| Charts    | [Recharts](https://recharts.org)                      |
-| Email     | [Resend](https://resend.com)                          |
-| Toasts    | [Sonner](https://sonner.emilkowal.ski)                |
-| Icons     | [Lucide React](https://lucide.dev)                    |
-| Testing   | [Vitest](https://vitest.dev)                          |
-
----
-
-## 📄 License
-
-MIT
+   > **Note on Vercel Hobby plan:** Hobby accounts only allow cron jobs to run once per day. On Hobby, change both schedules in `vercel.json` to a daily expression (e.g. `0 0 * * *`) or trigger the endpoints from an external scheduler sending `Authorization: Bearer <CRON_SECRET>`.
+5. **Deploy** and verify `/api/cron/auto-fail` returns `401 Unauthorized` without the bearer token.
