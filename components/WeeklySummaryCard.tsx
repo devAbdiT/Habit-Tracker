@@ -2,7 +2,13 @@
 
 import React, { useEffect, useState } from "react"
 import { Sparkles, RefreshCw } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 
+/**
+ * Calm AI-generated weekly summary card.
+ * Uses sentence-case headings and clean loading/retry states.
+ */
 export function WeeklySummaryCard() {
   const [summary, setSummary] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -16,7 +22,6 @@ export function WeeklySummaryCard() {
       const data = await res.json().catch(() => ({}))
 
       if (!res.ok) {
-        // Use warn instead of error so temporary 503s don't trigger a noisy dev overlay
         console.warn("Weekly summary unavailable:", res.status, data.error || "")
         setErrorMessage(
           res.status === 503
@@ -45,19 +50,23 @@ export function WeeklySummaryCard() {
 
   if (errorMessage && !summary) {
     return (
-      <div className="bg-[var(--primary)]/5 dark:bg-[var(--primary)]/10 border border-[var(--primary)]/20 p-4 rounded-xl flex items-center justify-between m-4 text-xs text-[var(--muted-foreground)]">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-[var(--primary)]" />
-          <span>{errorMessage}</span>
+      <Card className="p-5 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-[var(--accent)] text-[var(--primary)] flex items-center justify-center shrink-0">
+            <Sparkles className="w-4 h-4" />
+          </div>
+          <p className="text-sm text-[var(--muted-foreground)]">{errorMessage}</p>
         </div>
-        <button
+        <Button
+          variant="outline"
+          size="sm"
           onClick={() => fetchSummary(true)}
           disabled={loading}
-          className="flex items-center gap-1 text-[var(--primary)] hover:underline font-medium cursor-pointer"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Retry
-        </button>
-      </div>
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+          Retry
+        </Button>
+      </Card>
     )
   }
 
@@ -66,37 +75,36 @@ export function WeeklySummaryCard() {
   }
 
   return (
-    <div className="bg-[var(--primary)]/5 dark:bg-[var(--primary)]/10 border border-[var(--primary)]/20 p-4 rounded-xl flex flex-col gap-2 m-4 shadow-xs relative overflow-hidden animate-in fade-in duration-300">
-      {/* Decorative background element */}
-      <div className="absolute top-0 right-0 -mr-8 -mt-8 w-24 h-24 bg-[var(--primary)]/10 rounded-full blur-2xl" />
-      
-      <div className="flex items-center justify-between z-10">
-        <h3 className="text-xs font-bold tracking-widest uppercase text-[var(--primary)] flex items-center gap-1.5">
-          <Sparkles className="w-4 h-4" /> AI Weekly Insights
-        </h3>
-        <button
+    <Card>
+      <CardHeader className="pb-3 flex flex-row items-center justify-between space-y-0">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Sparkles className="w-4 h-4 text-[var(--primary)]" />
+          Weekly insight
+        </CardTitle>
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={() => fetchSummary(true)}
           disabled={loading}
-          className="p-1.5 rounded-md text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors disabled:opacity-50"
-          title="Regenerate Summary"
+          aria-label="Refresh weekly insight"
+          title="Refresh weekly insight"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-        </button>
-      </div>
+          <RefreshCw className={`w-4 h-4 text-[var(--muted-foreground)] ${loading ? "animate-spin" : ""}`} />
+        </Button>
+      </CardHeader>
 
-      <div className="z-10 relative">
+      <CardContent>
         {loading && !summary ? (
-          <div className="animate-pulse flex flex-col gap-2 mt-1">
-            <div className="h-4 bg-[var(--primary)]/20 rounded w-full"></div>
-            <div className="h-4 bg-[var(--primary)]/20 rounded w-5/6"></div>
-            <div className="h-4 bg-[var(--primary)]/20 rounded w-4/6"></div>
+          <div className="animate-pulse space-y-2.5">
+            <div className="h-4 bg-[var(--muted)] rounded-lg w-full" />
+            <div className="h-4 bg-[var(--muted)] rounded-lg w-5/6" />
           </div>
         ) : (
           <p className="text-sm text-[var(--foreground)] leading-relaxed">
             {summary}
           </p>
         )}
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   )
 }

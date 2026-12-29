@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Rounded sage green brand background -->
+  <rect width="64" height="64" rx="16" fill="#4A7C59" />
+  <!-- Sparkles icon (matches the Serene Habit header logo) -->
+  <path
+    d="M32 14l3.2 10.6L46 28l-10.8 3.4L32 42l-3.2-10.6L18 28l10.8-3.4L32 14z"
+    fill="#FFFFFF"
+  />
+  <path
+    d="M46 13l1.2 3.8L51 18l-3.8 1.2L46 23l-1.2-3.8L41 18l3.8-1.2L46 13z"
+    fill="#FFFFFF"
+    opacity="0.9"
+  />
+  <circle cx="19" cy="45" r="2.6" fill="#FFFFFF" opacity="0.85" />
+</svg>

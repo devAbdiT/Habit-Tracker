@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation"
-import Link from "next/link"
-import { ArrowLeft, Download } from "lucide-react"
+import { Download } from "lucide-react"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { SettingsForm } from "@/components/SettingsForm"
@@ -10,6 +9,7 @@ import { BrowserNotificationsCard } from "@/components/BrowserNotificationsCard"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { HeaderNav } from "@/components/HeaderNav"
 import { AppShell } from "@/components/AppShell"
+import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 
 export default async function SettingsPage() {
@@ -38,48 +38,40 @@ export default async function SettingsPage() {
   return (
     <AppShell>
       <div className="min-h-screen bg-[var(--background)]">
-        <HeaderNav />
-        <main className="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+        <HeaderNav pageTitle="Settings" />
+        <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
           <div>
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-2 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Back to Dashboard
-            </Link>
-            <h1 className="text-3xl font-bold tracking-tight mt-4">Settings</h1>
+            <h2 className="text-2xl font-semibold tracking-tight">Preferences</h2>
+            <p className="text-sm text-[var(--muted-foreground)] mt-1">
+              Manage your profile, security, appearance, reminders, and data export.
+            </p>
           </div>
 
-          {/* Profile */}
-          <section className="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 shadow-xs">
-            <h2 className="text-lg font-semibold mb-4">Profile</h2>
+          <Card className="p-6">
+            <h3 className="text-base font-semibold mb-4">Profile</h3>
             <ProfileSettingsForm
               initialName={user.name ?? ""}
               email={user.email ?? ""}
             />
-          </section>
+          </Card>
 
-          {/* Password */}
-          <section className="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 shadow-xs">
-            <h2 className="text-lg font-semibold mb-4">Password</h2>
+          <Card className="p-6">
+            <h3 className="text-base font-semibold mb-4">Password</h3>
             <PasswordSettingsForm hasPassword={Boolean(user.hashedPassword)} />
-          </section>
+          </Card>
 
-          {/* Theme */}
-          <section className="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 shadow-xs flex items-center justify-between gap-4">
+          <Card className="p-6 flex items-center justify-between gap-4">
             <div>
-              <h2 className="text-lg font-semibold">Theme</h2>
+              <h3 className="text-base font-semibold">Theme</h3>
               <p className="text-sm text-[var(--muted-foreground)] mt-0.5">
                 Switch between light and dark appearance.
               </p>
             </div>
             <ThemeToggle />
-          </section>
+          </Card>
 
-          {/* Reminders & Notifications */}
-          <section className="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 shadow-xs space-y-6">
-            <h2 className="text-lg font-semibold">Reminders &amp; Notifications</h2>
+          <Card className="p-6 space-y-6">
+            <h3 className="text-base font-semibold">Reminders &amp; notifications</h3>
             <BrowserNotificationsCard />
             <div className="border-t border-[var(--border)] pt-6">
               <SettingsForm
@@ -90,12 +82,11 @@ export default async function SettingsPage() {
                 }}
               />
             </div>
-          </section>
+          </Card>
 
-          {/* Data Export */}
-          <section className="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="text-lg font-semibold">Export Data</h2>
+              <h3 className="text-base font-semibold">Export data</h3>
               <p className="text-sm text-[var(--muted-foreground)] mt-0.5">
                 Download all your habits, history, and daily notes as a CSV file.
               </p>
@@ -106,7 +97,7 @@ export default async function SettingsPage() {
                 Export CSV
               </Button>
             </a>
-          </section>
+          </Card>
         </main>
       </div>
     </AppShell>

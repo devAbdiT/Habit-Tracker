@@ -1,7 +1,9 @@
 "use client"
 
 import React from "react"
-import { TrendingUp, ArrowUpRight, Award } from "lucide-react"
+import { TrendingUp, TrendingDown, ArrowUpRight, Award } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 
 interface ConsistencyScoreCardProps {
   score: number | null
@@ -9,6 +11,10 @@ interface ConsistencyScoreCardProps {
   onViewInsights?: () => void
 }
 
+/**
+ * Displays the user's overall consistency score and real week-over-week change.
+ * Uses only brand accent + neutral styling (status colors reserved for status indicators).
+ */
 export function ConsistencyScoreCard({
   score,
   scoreChange,
@@ -16,50 +22,49 @@ export function ConsistencyScoreCard({
 }: ConsistencyScoreCardProps) {
   const hasScore = score !== null && score !== undefined
   const changeText = scoreChange || "No data yet"
+  const isUp = changeText.startsWith("+")
+  const isDown = changeText.startsWith("-")
 
   return (
-    <div className="bg-[var(--card)] text-[var(--card-foreground)] rounded-xl p-6 border border-[var(--border)] shadow-xs flex flex-col justify-between h-[320px]">
-      <div className="space-y-2">
+    <Card className="h-full flex flex-col justify-between">
+      <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-base tracking-tight">Consistency Score</h3>
-          <div className="p-1.5 rounded-lg bg-[var(--accent)] text-[var(--primary)]">
+          <CardTitle>Consistency score</CardTitle>
+          <div className="w-9 h-9 rounded-xl bg-[var(--accent)] text-[var(--primary)] flex items-center justify-center shrink-0">
             <Award className="w-5 h-5" />
           </div>
         </div>
-        <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">
+        <p className="text-sm text-[var(--muted-foreground)] leading-relaxed pt-1">
           {hasScore
-            ? "Track your weekly momentum across all active habits."
-            : "Complete or log a few habits to unlock your consistency score."}
+            ? "Share of scheduled habits completed across your active routines."
+            : "Log a few habits to unlock your consistency score."}
         </p>
-      </div>
+      </CardHeader>
 
-      <div className="my-4 flex items-baseline gap-3">
-        <span className="text-5xl font-extrabold tracking-tight text-[var(--foreground)]">
-          {hasScore ? `${score}%` : "—"}
-        </span>
-        <span
-          className={`flex items-center text-xs font-semibold gap-0.5 ${
-            changeText.startsWith("+")
-              ? "text-[var(--status-done)]"
-              : changeText.startsWith("-")
-              ? "text-[var(--status-missed)]"
-              : "text-[var(--muted-foreground)]"
-          }`}
-        >
-          {changeText.startsWith("+") && <TrendingUp className="w-3.5 h-3.5" />}
-          {changeText}
-        </span>
-      </div>
+      <CardContent className="space-y-6 pt-4">
+        <div className="flex items-baseline gap-3">
+          <span className="text-5xl font-semibold tracking-tight tabular-nums text-[var(--foreground)]">
+            {hasScore ? `${score}%` : "—"}
+          </span>
+          <span className="inline-flex items-center gap-1 text-sm font-medium text-[var(--muted-foreground)]">
+            {isUp && <TrendingUp className="w-4 h-4 text-[var(--status-done)]" />}
+            {isDown && <TrendingDown className="w-4 h-4 text-[var(--status-missed)]" />}
+            {changeText}
+          </span>
+        </div>
 
-      <div>
-        <button
-          onClick={onViewInsights}
-          className="w-full py-2.5 px-4 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--muted)] text-xs font-semibold text-[var(--foreground)] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <span>View Detailed Insights</span>
-          <ArrowUpRight className="w-3.5 h-3.5 text-[var(--muted-foreground)]" />
-        </button>
-      </div>
-    </div>
+        {onViewInsights && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onViewInsights}
+            className="w-full"
+          >
+            Open tracker
+            <ArrowUpRight className="w-4 h-4 text-[var(--muted-foreground)]" />
+          </Button>
+        )}
+      </CardContent>
+    </Card>
   )
 }
