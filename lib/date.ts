@@ -42,3 +42,37 @@ export function parseDateKey(dateStr: string): Date {
   const [year, month, day] = dateStr.split("-").map(Number)
   return new Date(year, month - 1, day)
 }
+
+/**
+ * Returns true if the given string is a valid IANA timezone name (e.g. "Asia/Riyadh").
+ */
+export function isValidTimeZone(timeZone: string): boolean {
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Returns the current hour (0-23) and minute (0-59) in the given IANA timezone.
+ */
+export function getTimeInTimeZone(date: Date, timeZone?: string): { hour: number; minute: number } {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: timeZone || "UTC",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(date)
+
+    const rawHour = Number(parts.find((p) => p.type === "hour")?.value ?? 0)
+    const minute = Number(parts.find((p) => p.type === "minute")?.value ?? 0)
+    // Some runtimes return 24 for midnight with hour12: false
+    const hour = rawHour === 24 ? 0 : rawHour
+    return { hour, minute }
+  } catch {
+    return { hour: date.getHours(), minute: date.getMinutes() }
+  }
+}

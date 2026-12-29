@@ -12,29 +12,57 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Determine "today" in the configured local timezone (optional ?timezone= query param or APP_TIMEZONE env var)
-    const { searchParams } = new URL(request.url)
-    const timeZone = searchParams.get("timezone") || process.env.APP_TIMEZONE
-    const today = formatDateKeyInTimeZone(new Date(), timeZone)
+    const now = new Date()
 
-    // Only mark pending occurrences strictly BEFORE today as missed (never fail today's habits)
-    const result = await prisma.occurrence.updateMany({
+    // Load pending occurrences along with each owner's timezone
+    const pendingOccurrences = await prisma.occurrence.findMany({
       where: {
         status: Status.PENDING,
-        date: {
-          lt: today,
-        },
       },
-      data: {
-        status: Status.MISSED,
+      select: {
+        id: true,
+        date: true,
+        task: {
+          select: {
+            user: {
+              select: {
+                timezone: true,
+              },
+            },
+          },
+        },
       },
     })
 
+    // Cache today's date string per timezone so we only format each timezone once
+    const todayByTz = new Map<string, string>()
+    const idsToFail: string[] = []
+
+    for (const occ of pendingOccurrences) {
+      const tz = occ.task.user.timezone || "UTC"
+      let userToday = todayByTz.get(tz)
+      if (!userToday) {
+        userToday = formatDateKeyInTimeZone(now, tz)
+        todayByTz.set(tz, userToday)
+      }
+
+      // Strictly BEFORE the user's own local today (never fail today's habits)
+      if (occ.date < userToday) {
+        idsToFail.push(occ.id)
+      }
+    }
+
+    if (idsToFail.length > 0) {
+      await prisma.occurrence.updateMany({
+        where: { id: { in: idsToFail } },
+        data: { status: Status.MISSED },
+      })
+    }
+
     return NextResponse.json({
       success: true,
-      today,
-      processed: result.count,
-      message: `Automatically marked ${result.count} pending habits before ${today} as missed.`,
+      processed: idsToFail.length,
+      message: `Automatically marked ${idsToFail.length} overdue pending habits as missed.`,
     })
   } catch (error) {
     console.error("Error in auto-fail cron:", error)

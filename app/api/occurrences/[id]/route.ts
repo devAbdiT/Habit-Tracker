@@ -17,9 +17,24 @@ export async function PATCH(
     const body = await request.json()
     const { status, notes } = body
 
-    if (!status || !Object.values(Status).includes(status)) {
+    // Require at least one field to update
+    if (status === undefined && notes === undefined) {
+      return NextResponse.json(
+        { error: "Provide status or notes to update" },
+        { status: 400 }
+      )
+    }
+
+    if (status !== undefined && !Object.values(Status).includes(status)) {
       return NextResponse.json(
         { error: `Invalid status. Must be one of: ${Object.values(Status).join(", ")}` },
+        { status: 400 }
+      )
+    }
+
+    if (notes !== undefined && notes !== null && typeof notes !== "string") {
+      return NextResponse.json(
+        { error: "Notes must be a string" },
         { status: 400 }
       )
     }
@@ -36,12 +51,17 @@ export async function PATCH(
       return NextResponse.json({ error: "Occurrence not found" }, { status: 404 })
     }
 
+    const trimmedNotes =
+      notes === undefined ? undefined : notes === null ? null : notes.trim() || null
+
     const updatedOccurrence = await prisma.occurrence.update({
       where: { id },
       data: {
-        status: status as Status,
-        ...(notes !== undefined && { notes }),
-        completedAt: status === Status.DONE ? new Date() : null,
+        ...(status !== undefined && {
+          status: status as Status,
+          completedAt: status === Status.DONE ? new Date() : null,
+        }),
+        ...(trimmedNotes !== undefined && { notes: trimmedNotes }),
       },
     })
 

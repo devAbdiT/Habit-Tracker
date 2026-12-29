@@ -47,7 +47,17 @@ export async function PATCH(
 
     const { id } = await params
     const body = await request.json()
-    const { title, category, recurrence, scheduledTime, startDate, endDate, archived, emailReminderEnabled } = body
+    const {
+      title,
+      category,
+      recurrence,
+      repeatDays,
+      scheduledTime,
+      startDate,
+      endDate,
+      archived,
+      emailReminderEnabled,
+    } = body
 
     const existingTask = await prisma.task.findUnique({
       where: { id, userId: session.user.id },
@@ -56,6 +66,16 @@ export async function PATCH(
     if (!existingTask) {
       return NextResponse.json({ error: "Task not found" }, { status: 404 })
     }
+
+    const sanitizedRepeatDays: number[] | undefined = Array.isArray(repeatDays)
+      ? Array.from(
+          new Set(
+            repeatDays
+              .map(Number)
+              .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+          )
+        ).sort((a, b) => a - b)
+      : undefined
 
     const updatedTask = await prisma.task.update({
       where: { id },
@@ -67,6 +87,7 @@ export async function PATCH(
         ...(recurrence !== undefined && {
           recurrence: Object.values(Recurrence).includes(recurrence) ? recurrence : existingTask.recurrence,
         }),
+        ...(sanitizedRepeatDays !== undefined && { repeatDays: sanitizedRepeatDays }),
         ...(scheduledTime !== undefined && { scheduledTime }),
         ...(startDate !== undefined && { startDate: new Date(startDate) }),
         ...(endDate !== undefined && { endDate: endDate ? new Date(endDate) : null }),

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { Status, Recurrence } from "@/lib/types"
 import { auth } from "@/auth"
 import { calculateStreaks } from "@/lib/streaks"
-import { formatDateKey } from "@/lib/date"
+import { formatDateKey, formatDateKeyInTimeZone, parseDateKey } from "@/lib/date"
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,6 +12,12 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     const userId = session.user.id
+
+    const userRecord = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { timezone: true },
+    })
+    const userTimeZone = userRecord?.timezone || "UTC"
 
     const { searchParams } = new URL(request.url)
     const taskId = searchParams.get("taskId")
@@ -46,7 +52,7 @@ export async function GET(request: NextRequest) {
 
       const occurrences = task.occurrences
       const heatmapData = occurrences.map(o => ({ date: o.date, status: o.status }))
-      const { currentStreak, bestStreak } = calculateStreaks(occurrences, task as any)
+      const { currentStreak, bestStreak } = calculateStreaks(occurrences, task, userTimeZone)
 
       const doneCount   = occurrences.filter(o => o.status === Status.DONE).length
       const missedCount = occurrences.filter(o => o.status === Status.MISSED).length
@@ -104,7 +110,8 @@ export async function GET(request: NextRequest) {
 
       const { currentStreak, bestStreak } = calculateStreaks(
         occurrences,
-        task as any // passed task object with startDate, endDate, recurrence
+        task,
+        userTimeZone
       )
 
       return {
@@ -124,9 +131,9 @@ export async function GET(request: NextRequest) {
     // Overall Consistency Score (null when there are no evaluated occurrences yet)
     const overallScore = totalEvaluated > 0 ? Math.round((totalDone / totalEvaluated) * 100) : null
 
-    // Real week-over-week score change (last 7 days vs. the 7 days before that)
-    const todayDate = new Date()
-    todayDate.setHours(0, 0, 0, 0)
+    // Real week-over-week score change using the user's local timezone
+    const todayKey = formatDateKeyInTimeZone(new Date(), userTimeZone)
+    const todayDate = parseDateKey(todayKey)
     const thisWeekStart = new Date(todayDate)
     thisWeekStart.setDate(todayDate.getDate() - 6)
     const lastWeekStart = new Date(todayDate)
@@ -134,7 +141,6 @@ export async function GET(request: NextRequest) {
     const lastWeekEnd = new Date(todayDate)
     lastWeekEnd.setDate(todayDate.getDate() - 7)
 
-    const todayKey = formatDateKey(todayDate)
     const thisWeekStartKey = formatDateKey(thisWeekStart)
     const lastWeekStartKey = formatDateKey(lastWeekStart)
     const lastWeekEndKey = formatDateKey(lastWeekEnd)

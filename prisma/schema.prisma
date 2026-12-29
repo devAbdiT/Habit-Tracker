@@ -35,6 +35,7 @@ model Task {
   title         String
   category      Category?
   recurrence    Recurrence   @default(DAILY)
+  repeatDays    Int[]        @default([]) // 0=Sun..6=Sat; empty means standard recurrence rule
   scheduledTime String?      // e.g. "07:00 AM"
   startDate     DateTime     @default(now())
   endDate              DateTime?
@@ -73,6 +74,7 @@ model User {
   image                    String?
   emailRemindersEnabled    Boolean   @default(true)
   pushNotificationsEnabled Boolean   @default(true)
+  timezone                 String    @default("UTC") // IANA timezone, e.g. "Asia/Riyadh"
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
   accounts       Account[]

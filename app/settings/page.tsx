@@ -25,6 +25,7 @@ export default async function SettingsPage() {
       hashedPassword: true,
       emailRemindersEnabled: true,
       pushNotificationsEnabled: true,
+      timezone: true,
     },
   })
 
@@ -81,6 +82,7 @@ export default async function SettingsPage() {
               initialData={{
                 emailRemindersEnabled: user.emailRemindersEnabled,
                 pushNotificationsEnabled: user.pushNotificationsEnabled,
+                timezone: user.timezone,
               }}
             />
           </section>

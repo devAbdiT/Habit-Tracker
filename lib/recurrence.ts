@@ -7,9 +7,19 @@ import { formatDateKey, parseDateKey } from "@/lib/date"
 export { formatDateKey, parseDateKey }
 
 /**
- * Check if a date matches the recurrence rule of a task
+ * Minimal task fields needed to evaluate whether a habit is scheduled on a given date.
  */
-export function isTaskScheduledOnDate(task: Task, date: Date): boolean {
+export interface SchedulableTask {
+  startDate: Date
+  endDate: Date | null
+  recurrence: Recurrence
+  repeatDays?: number[] | null
+}
+
+/**
+ * Check if a date matches the recurrence rule (and optional chosen weekdays) of a task.
+ */
+export function isTaskScheduledOnDate(task: SchedulableTask, date: Date): boolean {
   const taskStartDate = new Date(task.startDate)
   // Normalize both dates to midnight YYYY-MM-DD for clean comparison
   const dateKey = formatDateKey(date)
@@ -24,6 +34,11 @@ export function isTaskScheduledOnDate(task: Task, date: Date): boolean {
     if (dateKey > taskEndKey) {
       return false
     }
+  }
+
+  // If the user picked specific weekdays (0 = Sun ... 6 = Sat), follow those directly
+  if (task.repeatDays && task.repeatDays.length > 0) {
+    return task.repeatDays.includes(date.getDay())
   }
 
   switch (task.recurrence) {

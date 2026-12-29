@@ -16,6 +16,7 @@ import {
   Edit2,
   AlertTriangle,
   RefreshCw,
+  StickyNote,
 } from "lucide-react"
 import { AppShell } from "@/components/AppShell"
 import { HeaderNav } from "@/components/HeaderNav"
@@ -54,6 +55,9 @@ export default function HabitDetailPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isEditOpen, setIsEditOpen] = useState(false)
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
+  const [noteDraft, setNoteDraft] = useState("")
+  const [isSavingNote, setIsSavingNote] = useState(false)
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -121,6 +125,35 @@ export default function HabitDetailPage() {
     } catch {
       toast.error("Failed to save status.")
       fetchTask()
+    }
+  }
+
+  const handleSaveNote = async (occId: string) => {
+    setIsSavingNote(true)
+    try {
+      const res = await fetch(`/api/occurrences/${occId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notes: noteDraft }),
+      })
+      if (!res.ok) throw new Error("Failed")
+      const updated = await res.json()
+      setTask((prev) =>
+        prev
+          ? {
+              ...prev,
+              occurrences: prev.occurrences.map((o) =>
+                o.id === occId ? { ...o, notes: updated.notes } : o
+              ),
+            }
+          : prev
+      )
+      setEditingNoteId(null)
+      toast.success("Note saved!")
+    } catch {
+      toast.error("Failed to save note.")
+    } finally {
+      setIsSavingNote(false)
     }
   }
 
@@ -276,24 +309,68 @@ export default function HabitDetailPage() {
                   </p>
                 ) : (
                   <ul className="divide-y divide-[var(--border)] max-h-[360px] overflow-y-auto">
-                    {occurrences.slice(0, 60).map((occ) => (
-                      <li
-                        key={occ.id}
-                        className="py-2.5 flex items-center justify-between gap-3 text-sm"
-                      >
-                        <span className="font-mono text-xs text-[var(--muted-foreground)]">
-                          {occ.date}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleOccurrence(occ.id, occ.status)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border)] text-xs font-medium hover:bg-[var(--muted)] transition-colors cursor-pointer"
-                        >
-                          <StatusIcon status={occ.status} />
-                          {occ.status}
-                        </button>
-                      </li>
-                    ))}
+                    {occurrences.slice(0, 60).map((occ) => {
+                      const isEditingNote = editingNoteId === occ.id
+                      return (
+                        <li key={occ.id} className="py-3 space-y-2 text-sm">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span className="font-mono text-xs text-[var(--muted-foreground)] shrink-0">
+                                {occ.date}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingNoteId(isEditingNote ? null : occ.id)
+                                  setNoteDraft(occ.notes ?? "")
+                                }}
+                                className="inline-flex items-center gap-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] truncate cursor-pointer"
+                                title={occ.notes ? "Edit note" : "Add note"}
+                              >
+                                <StickyNote className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate max-w-[200px] sm:max-w-[320px]">
+                                  {occ.notes || "Add note"}
+                                </span>
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleOccurrence(occ.id, occ.status)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border)] text-xs font-medium hover:bg-[var(--muted)] transition-colors cursor-pointer shrink-0"
+                            >
+                              <StatusIcon status={occ.status} />
+                              {occ.status}
+                            </button>
+                          </div>
+
+                          {isEditingNote && (
+                            <div className="flex items-center gap-2 pl-0 sm:pl-20">
+                              <input
+                                type="text"
+                                value={noteDraft}
+                                onChange={(e) => setNoteDraft(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault()
+                                    handleSaveNote(occ.id)
+                                  }
+                                }}
+                                placeholder="How did this day go?"
+                                className="flex-1 px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+                              />
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={isSavingNote}
+                                onClick={() => handleSaveNote(occ.id)}
+                              >
+                                Save
+                              </Button>
+                            </div>
+                          )}
+                        </li>
+                      )
+                    })}
                   </ul>
                 )}
               </CardContent>
@@ -308,6 +385,7 @@ export default function HabitDetailPage() {
                 title: task.title,
                 category: task.category || Category.PERSONAL,
                 recurrence: (task.recurrence as Recurrence) || Recurrence.DAILY,
+                repeatDays: task.repeatDays ?? [],
                 scheduledTime: task.scheduledTime || "08:00 AM",
                 startDate: formatDateKey(new Date(task.startDate)),
                 emailReminderEnabled: task.emailReminderEnabled,

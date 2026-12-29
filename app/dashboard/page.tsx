@@ -15,6 +15,7 @@ import {
   ArrowRight,
   AlertTriangle,
   RefreshCw,
+  StickyNote,
 } from "lucide-react"
 import { AppShell } from "@/components/AppShell"
 import { HeaderNav } from "@/components/HeaderNav"
@@ -69,6 +70,9 @@ export default function DashboardPage() {
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [showOnboarding, setShowOnboarding] = useState(false)
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
+  const [noteDraft, setNoteDraft] = useState("")
+  const [isSavingNote, setIsSavingNote] = useState(false)
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -150,6 +154,37 @@ export default function DashboardPage() {
     } catch {
       toast.error("Failed to save. Please try again.")
       fetchDashboardTasks()
+    }
+  }
+
+  const handleSaveTodayNote = async (taskId: string, occurrenceId: string) => {
+    setIsSavingNote(true)
+    try {
+      const res = await fetch(`/api/occurrences/${occurrenceId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notes: noteDraft }),
+      })
+      if (!res.ok) throw new Error("Failed")
+      const updated = await res.json()
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                occurrences: t.occurrences.map((o) =>
+                  o.id === occurrenceId ? { ...o, notes: updated.notes } : o
+                ),
+              }
+            : t
+        )
+      )
+      setEditingNoteId(null)
+      toast.success("Note saved!")
+    } catch {
+      toast.error("Failed to save note.")
+    } finally {
+      setIsSavingNote(false)
     }
   }
 
@@ -285,49 +320,90 @@ export default function DashboardPage() {
                             ? CATEGORY_COLOR[task.category]
                             : "var(--cat-personal)"
 
-                          return (
-                            <li
-                              key={task.id}
-                              className="py-3.5 flex items-center gap-3 group"
-                            >
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleToggleToday(task.id, occurrence.id, occurrence.status)
-                                }
-                                aria-label={`Toggle status for ${task.title}`}
-                                className="shrink-0 p-1 rounded-full hover:bg-[var(--muted)] transition-colors cursor-pointer"
-                              >
-                                <StatusIcon status={occurrence.status} />
-                              </button>
+                          const isEditingNote = editingNoteId === occurrence.id
 
-                              <div className="flex-1 min-w-0">
-                                <Link
-                                  href={`/habits/${task.id}`}
-                                  className="text-sm font-semibold text-[var(--foreground)] hover:underline truncate block"
+                          return (
+                            <li key={task.id} className="py-3.5 space-y-2 group">
+                              <div className="flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleToggleToday(task.id, occurrence.id, occurrence.status)
+                                  }
+                                  aria-label={`Toggle status for ${task.title}`}
+                                  className="shrink-0 p-1 rounded-full hover:bg-[var(--muted)] transition-colors cursor-pointer"
                                 >
-                                  {task.title}
-                                </Link>
-                                <div className="flex items-center gap-2 mt-0.5 text-xs text-[var(--muted-foreground)]">
-                                  <span className="inline-flex items-center gap-1.5">
-                                    <span
-                                      className="w-2 h-2 rounded-full"
-                                      style={{ backgroundColor: catColor }}
-                                    />
-                                    {task.category ?? "PERSONAL"}
-                                  </span>
-                                  {task.scheduledTime && <span>· {task.scheduledTime}</span>}
+                                  <StatusIcon status={occurrence.status} />
+                                </button>
+
+                                <div className="flex-1 min-w-0">
+                                  <Link
+                                    href={`/habits/${task.id}`}
+                                    className="text-sm font-semibold text-[var(--foreground)] hover:underline truncate block"
+                                  >
+                                    {task.title}
+                                  </Link>
+                                  <div className="flex items-center gap-2 mt-0.5 text-xs text-[var(--muted-foreground)] flex-wrap">
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <span
+                                        className="w-2 h-2 rounded-full"
+                                        style={{ backgroundColor: catColor }}
+                                      />
+                                      {task.category ?? "PERSONAL"}
+                                    </span>
+                                    {task.scheduledTime && <span>· {task.scheduledTime}</span>}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingNoteId(isEditingNote ? null : occurrence.id)
+                                        setNoteDraft(occurrence.notes ?? "")
+                                      }}
+                                      className="inline-flex items-center gap-1 hover:text-[var(--foreground)] cursor-pointer"
+                                      title={occurrence.notes ? "Edit note" : "Add note"}
+                                    >
+                                      <StickyNote className="w-3 h-3" />
+                                      <span className="truncate max-w-[160px]">
+                                        {occurrence.notes || "Add note"}
+                                      </span>
+                                    </button>
+                                  </div>
                                 </div>
+
+                                {streaks.currentStreak > 0 && (
+                                  <span
+                                    className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--accent)] text-[var(--primary)] shrink-0"
+                                    title="Current streak"
+                                  >
+                                    <Flame className="w-3.5 h-3.5" />
+                                    {streaks.currentStreak}d
+                                  </span>
+                                )}
                               </div>
 
-                              {streaks.currentStreak > 0 && (
-                                <span
-                                  className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--accent)] text-[var(--primary)] shrink-0"
-                                  title="Current streak"
-                                >
-                                  <Flame className="w-3.5 h-3.5" />
-                                  {streaks.currentStreak}d
-                                </span>
+                              {isEditingNote && (
+                                <div className="flex items-center gap-2 pl-9">
+                                  <input
+                                    type="text"
+                                    value={noteDraft}
+                                    onChange={(e) => setNoteDraft(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        e.preventDefault()
+                                        handleSaveTodayNote(task.id, occurrence.id)
+                                      }
+                                    }}
+                                    placeholder="Quick note for today..."
+                                    className="flex-1 px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+                                  />
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    disabled={isSavingNote}
+                                    onClick={() => handleSaveTodayNote(task.id, occurrence.id)}
+                                  >
+                                    Save
+                                  </Button>
+                                </div>
                               )}
                             </li>
                           )

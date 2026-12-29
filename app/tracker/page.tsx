@@ -466,6 +466,7 @@ export default function TrackerPage() {
                     title: task.title,
                     category: task.category || Category.PERSONAL,
                     recurrence: (task.recurrence as Recurrence) || Recurrence.DAILY,
+                    repeatDays: task.repeatDays ?? [],
                     scheduledTime: task.scheduledTime || "08:00 AM",
                     startDate: formatDateKey(new Date(task.startDate)),
                     emailReminderEnabled: task.emailReminderEnabled,
