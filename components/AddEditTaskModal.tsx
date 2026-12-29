@@ -52,6 +52,16 @@ export function AddEditTaskModal({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [naturalText, setNaturalText] = useState("")
   const [isParsing, setIsParsing] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose()
+    }
+    document.addEventListener("keydown", handleKeyDown)
+    return () => document.removeEventListener("keydown", handleKeyDown)
+  }, [isOpen, onClose])
 
   const handleParse = async () => {
     if (!naturalText.trim()) return
@@ -117,7 +127,11 @@ export function AddEditTaskModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!formData.title.trim()) return
+    if (!formData.title.trim()) {
+      setFormError("Please enter a habit title.")
+      return
+    }
+    setFormError(null)
 
     setIsSubmitting(true)
     try {
@@ -125,14 +139,24 @@ export function AddEditTaskModal({
       onClose()
     } catch (error) {
       console.error("Error submitting task:", error)
+      setFormError("Could not save habit. Please try again.")
     } finally {
       setIsSubmitting(false)
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-      <div className="bg-[var(--card)] text-[var(--card-foreground)] rounded-xl shadow-xl border border-[var(--border)] max-w-md w-full p-6 space-y-5">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="bg-[var(--card)] text-[var(--card-foreground)] rounded-2xl shadow-xl border border-[var(--border)] max-w-md w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+      >
         <div className="flex items-center justify-between border-b pb-3 border-[var(--border)]">
           <h2 className="text-lg font-semibold tracking-tight">
             {initialData ? "Edit Habit" : "Add New Habit"}
@@ -180,6 +204,14 @@ export function AddEditTaskModal({
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-[var(--border)] bg-[var(--muted)] px-3 py-2 text-sm text-[var(--foreground)]"
+              >
+                {formError}
+              </div>
+            )}
             <div>
             <label className="block text-xs font-medium text-[var(--muted-foreground)] mb-1">
               Habit Title
