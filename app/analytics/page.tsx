@@ -10,6 +10,7 @@ import { HeaderNav } from "@/components/HeaderNav"
 import { ConsistencyScoreCard } from "@/components/ConsistencyScoreCard"
 import { CategoryDistributionChart } from "@/components/CategoryDistributionChart"
 import { MonthlyCompletionChart } from "@/components/MonthlyCompletionChart"
+import { ConsistencyHeatmap } from "@/components/ConsistencyHeatmap"
 import { TaskWithOccurrences } from "@/components/HabitMatrixTable"
 import { DashboardSkeleton } from "@/components/DashboardSkeleton"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -35,6 +36,8 @@ interface AnalyticsResponse {
   }[]
 }
 
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+
 export default function AnalyticsPage() {
   const { status } = useSession()
   const router = useRouter()
@@ -44,6 +47,10 @@ export default function AnalyticsPage() {
   const [tasks, setTasks] = useState<TaskWithOccurrences[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  const today = new Date()
+  const currentYear = today.getFullYear()
+  const currentMonth = today.getMonth()
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -79,15 +86,32 @@ export default function AnalyticsPage() {
     }
   }, [status, loadAnalytics])
 
+  // Columns for the current month heatmap
+  const monthColumns = useMemo(() => {
+    const now = new Date()
+    const todayKey = formatDateKey(now)
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
+    return Array.from({ length: daysInMonth }).map((_, idx) => {
+      const d = new Date(now.getFullYear(), now.getMonth(), idx + 1)
+      const key = formatDateKey(d)
+      return {
+        key,
+        dayLabel: DAY_NAMES[d.getDay()],
+        dateLabel: `${idx + 1}`,
+        isToday: key === todayKey,
+      }
+    })
+  }, [])
+
   // Daily breakdown: last 14 days
   const dailySeries = useMemo(() => {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
+    const now = new Date()
+    now.setHours(0, 0, 0, 0)
     const points: { period: string; done: number; missed: number }[] = []
 
     for (let i = 13; i >= 0; i--) {
-      const d = new Date(today)
-      d.setDate(today.getDate() - i)
+      const d = new Date(now)
+      d.setDate(now.getDate() - i)
       const key = formatDateKey(d)
       let done = 0
       let missed = 0
@@ -101,24 +125,20 @@ export default function AnalyticsPage() {
         })
       })
 
-      points.push({
-        period: `${d.getMonth() + 1}/${d.getDate()}`,
-        done,
-        missed,
-      })
+      points.push({ period: `${d.getMonth() + 1}/${d.getDate()}`, done, missed })
     }
     return points
   }, [tasks])
 
   // Weekly breakdown: last 8 weeks
   const weeklySeries = useMemo(() => {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
+    const now = new Date()
+    now.setHours(0, 0, 0, 0)
     const points: { period: string; done: number; missed: number }[] = []
 
     for (let w = 7; w >= 0; w--) {
-      const end = new Date(today)
-      end.setDate(today.getDate() - w * 7)
+      const end = new Date(now)
+      end.setDate(now.getDate() - w * 7)
       const start = new Date(end)
       start.setDate(end.getDate() - 6)
       const startKey = formatDateKey(start)
@@ -144,11 +164,11 @@ export default function AnalyticsPage() {
   // Monthly breakdown: last 6 months
   const monthlySeries = useMemo(() => {
     const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    const today = new Date()
+    const now = new Date()
     const points: { period: string; done: number; missed: number }[] = []
 
     for (let m = 5; m >= 0; m--) {
-      const d = new Date(today.getFullYear(), today.getMonth() - m, 1)
+      const d = new Date(now.getFullYear(), now.getMonth() - m, 1)
       const prefix = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
       let done = 0
       let missed = 0
@@ -173,31 +193,33 @@ export default function AnalyticsPage() {
   return (
     <AppShell>
       <div className="min-h-screen flex flex-col bg-[var(--background)]">
-        <HeaderNav />
+        <HeaderNav pageTitle="Analytics" />
 
         {status === "loading" || status === "unauthenticated" || isLoading ? (
           <DashboardSkeleton />
         ) : (
-          <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+          <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight">Analytics</h1>
-              <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
-                Daily, weekly, and monthly completion breakdowns across your habits.
+              <h2 className="text-2xl font-semibold tracking-tight">
+                Insights &amp; trends
+              </h2>
+              <p className="text-sm text-[var(--muted-foreground)] mt-1">
+                One clear idea per card across daily, weekly, and monthly views.
               </p>
             </div>
 
             {error && (
-              <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--card)] text-sm">
+              <Card className="p-4 flex items-center gap-3">
                 <AlertTriangle className="w-4 h-4 text-[var(--primary)] shrink-0" />
-                <span className="flex-1 text-[var(--muted-foreground)]">{error}</span>
+                <span className="flex-1 text-sm text-[var(--muted-foreground)]">{error}</span>
                 <Button variant="outline" size="sm" onClick={loadAnalytics}>
                   <RefreshCw className="w-3.5 h-3.5" />
                   Retry
                 </Button>
-              </div>
+              </Card>
             )}
 
-            {/* Top Row: Consistency Score + Category Distribution */}
+            {/* Row 1: Consistency Score + Category Distribution */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <ConsistencyScoreCard
                 score={analytics?.consistencyScore ?? null}
@@ -209,19 +231,17 @@ export default function AnalyticsPage() {
               />
             </div>
 
-            {/* Breakdown Chart with Daily / Weekly / Monthly tabs */}
+            {/* Row 2: Completion Breakdown Chart */}
             <Card>
               <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <CardTitle className="text-base">
-                  {mode} Completion Breakdown
-                </CardTitle>
-                <div className="flex rounded-lg border border-[var(--border)] bg-[var(--background)] p-0.5 self-start sm:self-auto">
+                <CardTitle>{mode} completion breakdown</CardTitle>
+                <div className="flex rounded-xl border border-[var(--border)] bg-[var(--background)] p-1 self-start sm:self-auto">
                   {(["Daily", "Weekly", "Monthly"] as BreakdownMode[]).map((m) => (
                     <button
                       key={m}
                       type="button"
                       onClick={() => setMode(m)}
-                      className={`px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                      className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
                         mode === m
                           ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
                           : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
@@ -243,10 +263,25 @@ export default function AnalyticsPage() {
               </CardContent>
             </Card>
 
-            {/* Per-Habit Breakdown Table */}
+            {/* Row 3: Monthly Activity Heatmap */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Per-Habit Performance</CardTitle>
+                <CardTitle>Monthly activity heatmap</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ConsistencyHeatmap
+                  tasks={tasks}
+                  columns={monthColumns}
+                  selectedYear={currentYear}
+                  selectedMonth={currentMonth}
+                />
+              </CardContent>
+            </Card>
+
+            {/* Row 4: Per-Habit Performance */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Per-habit performance</CardTitle>
               </CardHeader>
               <CardContent>
                 {!analytics || analytics.perTaskStats.length === 0 ? (
@@ -257,16 +292,16 @@ export default function AnalyticsPage() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse min-w-[520px] text-sm">
                       <thead>
-                        <tr className="border-b border-[var(--border)] text-xs text-[var(--muted-foreground)]">
-                          <th className="py-2.5 pr-4">Habit</th>
-                          <th className="py-2.5 px-3">Category</th>
-                          <th className="py-2.5 px-3 text-right">Done</th>
-                          <th className="py-2.5 px-3 text-right">Missed</th>
-                          <th className="py-2.5 px-3 text-right">Streak</th>
-                          <th className="py-2.5 pl-3 text-right">Rate</th>
+                        <tr className="border-b border-[var(--border)] text-xs font-medium text-[var(--muted-foreground)]">
+                          <th className="py-3 pr-4">Habit</th>
+                          <th className="py-3 px-3">Category</th>
+                          <th className="py-3 px-3 text-right">Done</th>
+                          <th className="py-3 px-3 text-right">Missed</th>
+                          <th className="py-3 px-3 text-right">Streak</th>
+                          <th className="py-3 pl-3 text-right">Rate</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[var(--border)]">
+                      <tbody className="divide-y divide-[var(--border)] tabular-nums">
                         {analytics.perTaskStats.map((stat) => {
                           const total = stat.doneCount + stat.missedCount
                           const color =
@@ -279,27 +314,21 @@ export default function AnalyticsPage() {
                               : "var(--threshold-low)"
 
                           return (
-                            <tr key={stat.taskId} className="hover:bg-[var(--muted)]/20">
-                              <td className="py-3 pr-4 font-medium">
-                                <Link
-                                  href={`/habits/${stat.taskId}`}
-                                  className="hover:underline"
-                                >
+                            <tr key={stat.taskId} className="hover:bg-[var(--muted)]/25">
+                              <td className="py-3.5 pr-4 font-medium">
+                                <Link href={`/habits/${stat.taskId}`} className="hover:underline">
                                   {stat.title}
                                 </Link>
                               </td>
-                              <td className="py-3 px-3 text-xs text-[var(--muted-foreground)]">
-                                {stat.category ?? "PERSONAL"}
+                              <td className="py-3.5 px-3 text-xs text-[var(--muted-foreground)]">
+                                {stat.category
+                                  ? stat.category.charAt(0) + stat.category.slice(1).toLowerCase()
+                                  : "Personal"}
                               </td>
-                              <td className="py-3 px-3 text-right">{stat.doneCount}</td>
-                              <td className="py-3 px-3 text-right">{stat.missedCount}</td>
-                              <td className="py-3 px-3 text-right">
-                                {stat.currentStreak}d
-                              </td>
-                              <td
-                                className="py-3 pl-3 text-right font-bold"
-                                style={{ color }}
-                              >
+                              <td className="py-3.5 px-3 text-right">{stat.doneCount}</td>
+                              <td className="py-3.5 px-3 text-right">{stat.missedCount}</td>
+                              <td className="py-3.5 px-3 text-right">{stat.currentStreak}d</td>
+                              <td className="py-3.5 pl-3 text-right font-semibold" style={{ color }}>
                                 {total > 0 ? `${stat.completionRate}%` : "—"}
                               </td>
                             </tr>
